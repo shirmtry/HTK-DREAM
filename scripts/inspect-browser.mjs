@@ -1,0 +1,13 @@
+import { chromium } from '@playwright/test';
+import fs from 'node:fs/promises';
+const browser = await chromium.launch({ headless: true, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+const page = await browser.newPage({ viewport: { width: 1600, height: 1000 }, deviceScaleFactor: 1 });
+const errors = [];
+page.on('pageerror', error => errors.push(error.message));
+page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
+await page.goto(process.env.NEST_URL || 'http://127.0.0.1:5173', { waitUntil: 'networkidle' });
+await page.waitForFunction(() => window.__NEST__?.stats().drawCalls > 0);
+await page.screenshot({ path: 'reports/studio-desktop.png' });
+console.log(JSON.stringify({ errors, stats: await page.evaluate(() => window.__NEST__.stats()), cards: await page.locator('.library-card').count(), pageOverflow: await page.evaluate(() => document.documentElement.scrollWidth > innerWidth) }, null, 2));
+await fs.writeFile('reports/initial-check.json', JSON.stringify({ errors }, null, 2));
+await browser.close();

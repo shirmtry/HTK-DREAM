@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#f6f5f0" />
+    <meta name="description" content="HTK DREAM — thiết kế nhà ở 3D theo kích thước thật, sắp xếp nội thất và đặt NPC trong không gian của bạn." />
+    <title>HTK DREAM — Nhà ở 3D của bạn</title>
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <svg class="svg-sprite" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <symbol id="icon-house" viewBox="0 0 24 24"><path d="m3 10 9-7 9 7v10H3z"/><path d="M9 20v-7h6v7"/></symbol>
+      <symbol id="icon-cube" viewBox="0 0 24 24"><path d="m12 3 9 5v9l-9 5-9-5V8z"/><path d="m3 8 9 5 9-5M12 13v9m-4.5-16.5 9 5"/></symbol>
+      <symbol id="icon-sofa" viewBox="0 0 24 24"><path d="M5 11V7a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v4M5 11a2 2 0 0 0-3 2v5h20v-5a2 2 0 0 0-3-2v4H5zm0 7v3m14-3v3"/></symbol>
+      <symbol id="icon-person" viewBox="0 0 24 24"><circle cx="12" cy="6" r="3"/><path d="M7 21v-3H5v-4a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v4h-2v3M9 14v7m6-7v7"/></symbol>
+      <symbol id="icon-walk" viewBox="0 0 24 24"><circle cx="14" cy="4" r="2"/><path d="m11 8-3 5-4 2m7-7 4 2 2 4 4 1m-10-3 3 4-1 6m-2-10-2 5-4 4"/></symbol>
+      <symbol id="icon-pointer" viewBox="0 0 24 24"><path d="m5 3 15 9-7 2-3 7z"/></symbol>
+      <symbol id="icon-save" viewBox="0 0 24 24"><path d="M4 3h13l4 4v14H3V3zM7 3v6h10V3M7 21v-8h10v8"/></symbol>
+      <symbol id="icon-download" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/></symbol>
+      <symbol id="icon-upload" viewBox="0 0 24 24"><path d="M12 16V4m-5 5 5-5 5 5M4 16v5h16v-5"/></symbol>
+      <symbol id="icon-undo" viewBox="0 0 24 24"><path d="m8 4-5 5 5 5M3 9h11a6 6 0 0 1 0 12"/></symbol>
+      <symbol id="icon-redo" viewBox="0 0 24 24"><path d="m16 4 5 5-5 5m5-5H10a6 6 0 0 0 0 12"/></symbol>
+      <symbol id="icon-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18m6-18v18M3 9h18M3 15h18"/></symbol>
+      <symbol id="icon-plan" viewBox="0 0 24 24"><path d="M3 3h18v18H3zM3 12h8V3m0 9h10M11 12v9"/></symbol>
+      <symbol id="icon-focus" viewBox="0 0 24 24"><path d="M9 3H3v6m12-6h6v6M3 15v6h6m12-6v6h-6"/><circle cx="12" cy="12" r="3"/></symbol>
+      <symbol id="icon-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+      <symbol id="icon-chevron" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
+      <symbol id="icon-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2"/></symbol>
+      <symbol id="icon-moon" viewBox="0 0 24 24"><path d="M20 15A9 9 0 0 1 9 4a9 9 0 1 0 11 11Z"/></symbol>
+      <symbol id="icon-trash" viewBox="0 0 24 24"><path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7"/></symbol>
+      <symbol id="icon-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M16 8V3H3v13h5"/></symbol>
+      <symbol id="icon-settings" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/><circle cx="9" cy="6" r="2"/><circle cx="16" cy="12" r="2"/><circle cx="8" cy="18" r="2"/></symbol>
+      <symbol id="icon-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6m0-10v1"/></symbol>
+      <symbol id="icon-check" viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></symbol>
+      <symbol id="icon-eye" viewBox="0 0 24 24"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></symbol>
+      <symbol id="icon-ruler" viewBox="0 0 24 24"><path d="m3 16 13-13 5 5L8 21zM6 13l3 3m0-6 2 2m1-5 3 3m0-6 2 2"/></symbol>
+    </svg>
+
+    <div class="app-shell">
+      <aside class="rail" aria-label="Công cụ thiết kế">
+        <a class="brand-mark" href="./" aria-label="HTK DREAM"><svg viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="11" fill="#d66a3f"/><path d="M7 20.5 20 10l13 10.5v11a1.5 1.5 0 0 1-1.5 1.5h-7V24h-9v9h-7A1.5 1.5 0 0 1 7 31.5Z" fill="none" stroke="#fff9ed" stroke-width="2.3" stroke-linejoin="round"/><path d="M31.5 4.5c.3 2.1 1.2 3 3.3 3.3-2.1.3-3 1.2-3.3 3.3-.3-2.1-1.2-3-3.3-3.3 2.1-.3 3-1.2 3.3-3.3Z" fill="#ffe9b8"/></svg></a>
+        <div class="rail-tools">
+          <button class="rail-button active" data-panel="furniture" title="Thư viện nội thất" aria-label="Thư viện nội thất"><svg><use href="#icon-sofa"/></svg><span>Nội thất</span></button>
+          <button class="rail-button" data-panel="npc" title="Nhân vật NPC" aria-label="Nhân vật NPC"><svg><use href="#icon-person"/></svg><span>Nhân vật</span></button>
+          <button class="rail-button" data-panel="house" title="Kích thước và không gian" aria-label="Kích thước và không gian"><svg><use href="#icon-house"/></svg><span>Ngôi nhà</span></button>
+        </div>
+        <div class="rail-bottom"><span class="rail-rule"></span><span class="studio-monogram" title="HTK DREAM">H</span><span class="rail-caption">DREAM</span></div>
+      </aside>
+
+      <header class="app-header">
+        <div class="brand-wordmark">HTK<span>DREAM</span></div>
+        <span class="header-divider"></span>
+        <div class="project-heading"><p>KHÔNG GIAN CỦA BẠN <span>/</span> DỰ ÁN 01</p><h1>Nhà của bạn<span class="project-dot"></span></h1></div>
+        <div class="header-actions">
+          <span class="save-state"><span class="status-dot"></span><span id="status-label">Sẵn sàng thiết kế</span></span>
+          <button class="button button-quiet" id="export-project" title="Xuất tệp dự án JSON"><svg><use href="#icon-download"/></svg><span>Xuất dự án</span></button>
+          <button class="button button-primary" id="save-project"><svg><use href="#icon-save"/></svg><span>Lưu thiết kế</span></button>
+        </div>
+      </header>
+
+      <main class="workspace" aria-label="Không gian thiết kế 3D">
+        <div class="workspace-toolbar">
+          <div class="mode-switch" role="group" aria-label="Chế độ làm việc">
+            <button class="active" id="mode-design" data-mode="design"><svg><use href="#icon-pointer"/></svg>Thiết kế</button>
+            <button id="mode-walk" data-mode="walk"><svg><use href="#icon-walk"/></svg>Khám phá</button>
+            <button id="mode-npc" data-mode="npc"><svg><use href="#icon-person"/></svg>Đặt NPC</button>
+          </div>
+          <div class="toolbar-end"><label class="snap-control"><input id="snap-toggle" type="checkbox" checked /><svg><use href="#icon-grid"/></svg><span>Bám lưới</span></label><span class="toolbar-divider"></span><button id="undo-button" class="icon-button" title="Hoàn tác (Ctrl + Z)" aria-label="Hoàn tác"><svg><use href="#icon-undo"/></svg></button><button id="redo-button" class="icon-button" title="Làm lại (Ctrl + Shift + Z)" aria-label="Làm lại"><svg><use href="#icon-redo"/></svg></button></div>
+        </div>
+
+        <div class="viewport">
+          <div id="scene-container" aria-label="Mô hình nhà ở 3D tương tác"></div>
+          <div class="scene-caption"><span class="eyebrow">MỘT KHÔNG GIAN. VÔ VÀN Ý TƯỞNG.</span><h2>Hình dung ngôi nhà<br />theo cách của bạn.</h2><p>Từng chi tiết, đúng kích thước thật.</p></div>
+          <div class="scene-badge"><span class="live-dot"></span>LIVE 3D<span class="badge-divider"></span><span>1 : 1</span></div>
+          <div class="compass" aria-hidden="true"><span>N</span><i></i><small>S</small></div>
+          <div class="scene-stats"><span><svg><use href="#icon-cube"/></svg><b id="object-count">0</b> vật thể</span><span><svg><use href="#icon-person"/></svg><b id="npc-count">0</b> NPC</span></div>
+          <div class="walk-help" id="walk-help" hidden><svg><use href="#icon-walk"/></svg><div><strong>Đang khám phá ngôi nhà</strong><span>W A S D di chuyển · Nhấp vào 3D để nhìn quanh · Esc thả chuột</span></div></div>
+          <div class="viewport-bottom">
+            <div class="view-switch" role="group" aria-label="Góc nhìn"><button class="active" data-view="perspective"><svg><use href="#icon-cube"/></svg>Phối cảnh</button><button data-view="top"><svg><use href="#icon-plan"/></svg>Mặt bằng</button><button data-view="inside"><svg><use href="#icon-eye"/></svg>Bên trong</button></div>
+            <button id="fit-view" class="fit-button" title="Đưa toàn bộ nhà vào khung hình" aria-label="Căn chỉnh góc nhìn"><svg><use href="#icon-focus"/></svg></button>
+          </div>
+          <div id="placement-hint" class="placement-hint" role="status" aria-live="polite" hidden></div>
+          <div class="toast" id="toast" role="status" aria-live="polite"></div>
+        </div>
+        <footer class="workspace-footer"><div class="viewport-hints" id="hints"><span><i class="mouse-icon"></i>Kéo để xoay</span><span>Cuộn để thu phóng</span><span>Chọn vật thể để chỉnh sửa</span></div><span class="scale-note"><svg><use href="#icon-ruler"/></svg>1 mét trong thiết kế = 1 mét thực tế</span></footer>
+      </main>
+
+      <aside class="sidebar" aria-label="Thư viện và thuộc tính">
+        <div class="sidebar-tabs" role="tablist" aria-label="Bảng thiết kế"><button class="active" data-inspector-tab="library" role="tab" aria-selected="true">Thư viện</button><button data-inspector-tab="properties" role="tab" aria-selected="false">Thuộc tính</button></div>
+        <div class="sidebar-scroll">
+          <div id="library-content">
+            <section id="panel-furniture" class="side-panel">
+              <div class="section-heading"><div><span class="eyebrow">THÊM DẤU ẤN RIÊNG</span><h2>Nội thất & vật dụng</h2></div><span class="section-icon"><svg><use href="#icon-sofa"/></svg></span></div>
+              <p class="section-description">Chọn một món đồ, đặt vào không gian.</p>
+              <div id="library-tabs" class="category-tabs" role="group" aria-label="Loại nội thất"><button data-category="all" class="active">Tất cả</button><button data-category="seating">Ghế</button><button data-category="tables">Bàn</button><button data-category="bedroom">Phòng ngủ</button><button data-category="decor">Trang trí</button></div>
+              <div id="library-list" class="library-grid"></div>
+              <div class="tip-card"><svg><use href="#icon-info"/></svg><p>Thiết kế từ những điều nhỏ.<span>Chọn vật thể để đổi màu, xoay hoặc điều chỉnh kích thước.</span></p></div>
+            </section>
+
+            <section id="panel-npc" class="side-panel" hidden>
+              <div id="npc-panel"><div class="section-heading"><div><span class="eyebrow">KHÔNG GIAN CÓ SỨC SỐNG</span><h2>Nhân vật NPC</h2></div><span class="section-icon"><svg><use href="#icon-person"/></svg></span></div><p class="section-description">Thêm người vào nhà để cảm nhận tỉ lệ và cách di chuyển.</p>
+              <div class="npc-preview"><div class="person-illustration"><span class="person-head"></span><span class="person-body"></span><span class="person-arm left"></span><span class="person-arm right"></span><span class="person-leg left"></span><span class="person-leg right"></span></div><span>Nhân vật mới</span><small>Chiều cao khoảng 1,74 m</small></div>
+              <label class="field"><span>Tên nhân vật</span><input id="npc-name" type="text" value="Minh" maxlength="40" /></label>
+              <div class="field-row"><label class="field"><span>Màu trang phục</span><input id="npc-color" type="color" value="#c36c48" /></label><label class="field"><span>Tốc độ (m/s)</span><input id="npc-speed" type="number" value="1.2" min="0.2" max="3" step="0.1" /></label></div>
+              <label class="field"><span>Hành vi</span><select id="npc-behavior"><option value="wander">Đi dạo tự do</option><option value="idle">Đứng tại chỗ</option><option value="follow">Đi theo người chơi</option></select></label>
+              <button id="npc-add" class="button button-primary button-full"><svg><use href="#icon-plus"/></svg>Thêm nhân vật</button>
+              <label class="toggle-row"><span>Mô phỏng NPC<small>Cho phép nhân vật hoạt động</small></span><input id="toggle-npc" type="checkbox" checked /><i class="switch"></i></label>
+              <div class="tip-card"><svg><use href="#icon-info"/></svg><p>Trải nghiệm đúng tỉ lệ.<span>Chuyển sang Khám phá để đi lại cùng nhân vật trong ngôi nhà.</span></p></div></div>
+            </section>
+
+            <section id="panel-house" class="side-panel" hidden>
+              <div class="section-heading"><div><span class="eyebrow">BẮT ĐẦU TỪ KHÔNG GIAN</span><h2>Ngôi nhà của bạn</h2></div><span class="section-icon"><svg><use href="#icon-house"/></svg></span></div><p class="section-description">Đơn vị mét. Kích thước thật giúp bạn đưa ra quyết định chính xác.</p>
+              <div class="dimension-diagram" aria-hidden="true"><div><span>W</span><svg><use href="#icon-plan"/></svg><small>D</small></div><span>TỈ LỆ 1 : 1</span></div>
+              <div class="field-row"><label class="field"><span>Chiều ngang (m)</span><input id="house-width" type="number" value="12" min="6" max="24" step="0.5" /></label><label class="field"><span>Chiều sâu (m)</span><input id="house-depth" type="number" value="10" min="6" max="24" step="0.5" /></label></div>
+              <label class="field"><span>Chiều cao tường (m)</span><input id="house-height" type="number" value="2.8" min="2.2" max="4" step="0.1" /></label><button id="apply-house" class="button button-primary button-full"><svg><use href="#icon-check"/></svg>Áp dụng kích thước</button>
+              <div class="panel-divider"></div><h3 class="subheading">Hiển thị không gian</h3>
+              <label class="toggle-row"><span>Lưới mặt đất</span><input id="toggle-grid" type="checkbox" checked /><i class="switch"></i></label>
+              <label class="toggle-row"><span>Ẩn bớt tường<small>Dễ quan sát không gian bên trong</small></span><input id="toggle-cutaway" type="checkbox" checked /><i class="switch"></i></label>
+              <label class="toggle-row"><span>Bóng đổ</span><input id="toggle-shadows" type="checkbox" checked /><i class="switch"></i></label>
+            </section>
+          </div>
+
+          <div id="properties-content" hidden>
+            <section id="selection-section" class="side-panel"><div class="section-heading"><div><span class="eyebrow">TINH CHỈNH TỪNG CHI TIẾT</span><h2 id="selected-name">Thuộc tính vật thể</h2></div><span class="section-icon"><svg><use href="#icon-settings"/></svg></span></div><div id="inspector" class="inspector-empty"><div class="empty-icon"><svg><use href="#icon-pointer"/></svg></div><strong>Chọn một vật thể</strong><p>Nhấp vào nội thất hoặc nhân vật trong không gian để chỉnh sửa.</p></div>
+              <div id="inspector-fields" hidden>
+                <label class="field"><span>Tên vật thể</span><input id="object-name" type="text" maxlength="50" /></label>
+                <h3 class="subheading">Vị trí</h3><div class="field-row"><label class="field"><span>X (m)</span><input id="object-x" type="number" step="0.1" /></label><label class="field"><span>Z (m)</span><input id="object-z" type="number" step="0.1" /></label></div>
+                <label class="field"><span>Góc xoay (°)</span><input id="object-rotation" type="number" step="15" /></label>
+                <div class="panel-divider"></div><h3 class="subheading">Kích thước thực tế</h3><div class="field-row"><label class="field"><span>Ngang (m)</span><input id="object-width" type="number" min="0.1" max="12" step="0.1" /></label><label class="field"><span>Sâu (m)</span><input id="object-depth" type="number" min="0.1" max="12" step="0.1" /></label></div><label class="field"><span>Cao (m)</span><input id="object-height" type="number" min="0.05" max="4" step="0.05" /></label><label class="field"><span>Màu sắc</span><input id="object-color" type="color" value="#c3ad91" /></label>
+                <div class="panel-divider"></div><div class="field-row"><button class="button button-secondary" id="duplicate-object"><svg><use href="#icon-copy"/></svg>Nhân bản</button><button class="button button-danger" id="delete-object"><svg><use href="#icon-trash"/></svg>Xóa</button></div><p class="keyboard-note"><kbd>R</kbd> Xoay vật thể <span>·</span> <kbd>Delete</kbd> Xóa</p>
+              </div>
+            </section>
+          </div>
+
+          <section class="atmosphere-section"><div class="atmosphere-label"><h3>Ánh sáng tự nhiên</h3><span>THỜI GIAN TRONG NGÀY</span></div><div class="light-slider"><svg><use href="#icon-sun"/></svg><input id="time-slider" aria-label="Thời gian trong ngày" type="range" min="0" max="100" value="45" /><svg><use href="#icon-moon"/></svg></div></section>
+          <section class="project-tools"><button id="import-project"><svg><use href="#icon-upload"/></svg>Mở dự án đã lưu<svg class="trailing-icon"><use href="#icon-chevron"/></svg></button><input id="import-file" type="file" accept="application/json,.json" hidden /><button id="reset-project"><svg><use href="#icon-undo"/></svg>Khôi phục thiết kế mẫu<svg class="trailing-icon"><use href="#icon-chevron"/></svg></button></section>
+        </div>
+        <div class="sidebar-footer"><span class="status-dot"></span>Lưu trên thiết bị của bạn<a class="footer-link" href="https://github.com/shirmtry/HTK-DREAM" target="_blank" rel="noreferrer" title="Mã nguồn HTK DREAM trên GitHub">GitHub</a><span>v1.0.0</span></div>
+      </aside>
+    </div>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
