@@ -1,8 +1,8 @@
 {
   "name": "htk-dream",
   "productName": "HTK DREAM",
-  "version": "1.0.0",
-  "description": "HTK DREAM — Thiết kế nhà ở 3D theo tỉ lệ 1:1, sắp xếp nội thất, đặt NPC và khám phá ngôi nhà của bạn.",
+  "version": "2.0.0",
+  "description": "HTK DREAM V2 — thiết kế nhà nhiều tầng 3D theo kích thước thật, mặt sàn/trần/mái độc lập, cầu thang, mô phỏng nắng-mưa-gió, thoát nước và cây trồng.",
   "author": {
     "name": "Dinh Tan Huy",
     "email": "dinhtanhuy547@gmail.com"
