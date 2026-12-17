@@ -168,9 +168,12 @@ Tag `v2.0.0` (annotated) trỏ tới commit merge `053726148509239a92d1e2162c76f
 - Commit cơ sở: `66a32ff feat(building): add multi-storey shell, stairs, weather and plant simulation core`
 - Commit triển khai: `3e729b7 feat(v2): hierarchical multi-storey building engine with weather, drainage, vegetation and validation`
 - Commit báo cáo/version: `c9ed633 docs(v2): add release candidate report and 2.0.0 packaging metadata`
-- Pull request: https://github.com/shirmtry/HTK-DREAM/pull/1 — **MERGED**.
-- CI trên nhánh và trên PR: **success** (job `test`, Ubuntu, Node 24).
-- Tag/release: **v2.0.0** tại https://github.com/shirmtry/HTK-DREAM/releases/tag/v2.0.0; tag trỏ `0537261`; release đã publish, hai asset đã uploaded.
+- Commit E2E ổn định hoá: `92067c3 test(v2): make malformed-import browser check deterministic`
+- Commit tài liệu phát hành: `4ffd535 docs: finalize HTK DREAM v2.0.0 release documentation`
+- Pull request chính: https://github.com/shirmtry/HTK-DREAM/pull/1 — **MERGED** vào `main`.
+- Pull request tài liệu/test follow-up: https://github.com/shirmtry/HTK-DREAM/pull/2 — **OPEN**, CI success; PR #1 đã merged nên không thể cập nhật thêm, và nhiệm vụ cấm push trực tiếp `main`. PR #2 chứa README có link tải v2.0.0, trạng thái phát hành và E2E ổn định hoá; cần maintainer review/merge.
+- CI trên nhánh, PR #1 và PR #2: **success** (job `test`, Ubuntu, Node 24).
+- Tag/release: **v2.0.0** tại https://github.com/shirmtry/HTK-DREAM/releases/tag/v2.0.0; tag annotated trỏ `0537261`; release đã publish, hai asset uploaded và tải công khai đã xác minh.
 - Không force-push; không reset/clean; giữ nguyên lịch sử `main` và release v1.0.0.
 
 ## 9. Giới hạn / NOT_IMPLEMENTED
