@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#f6f5f0" />
-    <meta name="description" content="HTK DREAM — thiết kế nhà ở 3D theo kích thước thật, sắp xếp nội thất và đặt NPC trong không gian của bạn." />
+    <meta name="description" content="HTK DREAM — thiết kế nhà nhiều tầng 3D theo kích thước thật, kết cấu, mái, cầu thang, thoát nước mưa và cây trồng." />
     <title>HTK DREAM — Nhà ở 3D của bạn</title>
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="stylesheet" href="/src/style.css" />
@@ -36,6 +36,11 @@
       <symbol id="icon-check" viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></symbol>
       <symbol id="icon-eye" viewBox="0 0 24 24"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></symbol>
       <symbol id="icon-ruler" viewBox="0 0 24 24"><path d="m3 16 13-13 5 5L8 21zM6 13l3 3m0-6 2 2m1-5 3 3m0-6 2 2"/></symbol>
+      <symbol id="icon-layers" viewBox="0 0 24 24"><path d="m12 3 9 5-9 5-9-5zM3 13l9 5 9-5M3 17l9 5 9-5"/></symbol>
+      <symbol id="icon-wind" viewBox="0 0 24 24"><path d="M3 8h11a3 3 0 1 0-3-3M3 12h16a3 3 0 1 1-3 3M3 16h8a2.5 2.5 0 1 1-2.5 2.5"/></symbol>
+      <symbol id="icon-drop" viewBox="0 0 24 24"><path d="M12 3s6 6.6 6 11a6 6 0 0 1-12 0c0-4.4 6-11 6-11Z"/></symbol>
+      <symbol id="icon-shield" viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="m9 12 2 2 4-4"/></symbol>
+      <symbol id="icon-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
     </svg>
 
     <div class="app-shell">
@@ -44,7 +49,8 @@
         <div class="rail-tools">
           <button class="rail-button active" data-panel="furniture" title="Thư viện nội thất" aria-label="Thư viện nội thất"><svg><use href="#icon-sofa"/></svg><span>Nội thất</span></button>
           <button class="rail-button" data-panel="npc" title="Nhân vật NPC" aria-label="Nhân vật NPC"><svg><use href="#icon-person"/></svg><span>Nhân vật</span></button>
-          <button class="rail-button" data-panel="house" title="Kích thước và không gian" aria-label="Kích thước và không gian"><svg><use href="#icon-house"/></svg><span>Ngôi nhà</span></button>
+          <button class="rail-button" data-panel="house" title="Cấu trúc và tầng" aria-label="Cấu trúc và tầng"><svg><use href="#icon-house"/></svg><span>Ngôi nhà</span></button>
+          <button class="rail-button" data-panel="validate" title="Kiểm tra mô hình" aria-label="Kiểm tra mô hình"><svg><use href="#icon-shield"/></svg><span>Kiểm tra</span></button>
         </div>
         <div class="rail-bottom"><span class="rail-rule"></span><span class="studio-monogram" title="HTK DREAM">H</span><span class="rail-caption">DREAM</span></div>
       </aside>
@@ -67,16 +73,18 @@
             <button id="mode-walk" data-mode="walk"><svg><use href="#icon-walk"/></svg>Khám phá</button>
             <button id="mode-npc" data-mode="npc"><svg><use href="#icon-person"/></svg>Đặt NPC</button>
           </div>
-          <div class="toolbar-end"><label class="snap-control"><input id="snap-toggle" type="checkbox" checked /><svg><use href="#icon-grid"/></svg><span>Bám lưới</span></label><span class="toolbar-divider"></span><button id="undo-button" class="icon-button" title="Hoàn tác (Ctrl + Z)" aria-label="Hoàn tác"><svg><use href="#icon-undo"/></svg></button><button id="redo-button" class="icon-button" title="Làm lại (Ctrl + Shift + Z)" aria-label="Làm lại"><svg><use href="#icon-redo"/></svg></button></div>
+          <div class="floor-control"><svg><use href="#icon-layers"/></svg><label for="floor-select">Tầng</label><select id="floor-select" aria-label="Tầng đang chỉnh sửa"><option value="0">Tầng trệt</option></select></div>
+          <div class="toolbar-end"><label class="snap-control" title="Cắt mái và mặt tiền để xem bên trong"><input id="cutaway-toggle" type="checkbox" /><svg><use href="#icon-eye"/></svg><span>Mặt cắt</span></label><label class="snap-control"><input id="snap-toggle" type="checkbox" checked /><svg><use href="#icon-grid"/></svg><span>Bám lưới</span></label><span class="toolbar-divider"></span><button id="undo-button" class="icon-button" title="Hoàn tác (Ctrl + Z)" aria-label="Hoàn tác"><svg><use href="#icon-undo"/></svg></button><button id="redo-button" class="icon-button" title="Làm lại (Ctrl + Shift + Z)" aria-label="Làm lại"><svg><use href="#icon-redo"/></svg></button></div>
         </div>
 
         <div class="viewport">
           <div id="scene-container" aria-label="Mô hình nhà ở 3D tương tác"></div>
           <div class="scene-caption"><span class="eyebrow">MỘT KHÔNG GIAN. VÔ VÀN Ý TƯỞNG.</span><h2>Hình dung ngôi nhà<br />theo cách của bạn.</h2><p>Từng chi tiết, đúng kích thước thật.</p></div>
           <div class="scene-badge"><span class="live-dot"></span>LIVE 3D<span class="badge-divider"></span><span>1 : 1</span></div>
+          <div class="scene-weather" id="scene-weather" aria-live="off"></div>
           <div class="compass" aria-hidden="true"><span>N</span><i></i><small>S</small></div>
-          <div class="scene-stats"><span><svg><use href="#icon-cube"/></svg><b id="object-count">0</b> vật thể</span><span><svg><use href="#icon-person"/></svg><b id="npc-count">0</b> NPC</span></div>
-          <div class="walk-help" id="walk-help" hidden><svg><use href="#icon-walk"/></svg><div><strong>Đang khám phá ngôi nhà</strong><span>W A S D di chuyển · Nhấp vào 3D để nhìn quanh · Esc thả chuột</span></div></div>
+          <div class="scene-stats"><span><svg><use href="#icon-cube"/></svg><b id="object-count">0</b> vật thể</span><span><svg><use href="#icon-person"/></svg><b id="npc-count">0</b> NPC</span><span><svg><use href="#icon-layers"/></svg><b id="floor-count">3</b> tầng</span></div>
+          <div class="walk-help" id="walk-help" hidden><svg><use href="#icon-walk"/></svg><div><strong>Đang khám phá — <span id="walk-floor">Tầng trệt</span></strong><span>W A S D di chuyển · Cầu thang lên các tầng · Nhấp vào 3D để nhìn quanh · Esc thả chuột</span></div></div>
           <div class="viewport-bottom">
             <div class="view-switch" role="group" aria-label="Góc nhìn"><button class="active" data-view="perspective"><svg><use href="#icon-cube"/></svg>Phối cảnh</button><button data-view="top"><svg><use href="#icon-plan"/></svg>Mặt bằng</button><button data-view="inside"><svg><use href="#icon-eye"/></svg>Bên trong</button></div>
             <button id="fit-view" class="fit-button" title="Đưa toàn bộ nhà vào khung hình" aria-label="Căn chỉnh góc nhìn"><svg><use href="#icon-focus"/></svg></button>
@@ -93,8 +101,8 @@
           <div id="library-content">
             <section id="panel-furniture" class="side-panel">
               <div class="section-heading"><div><span class="eyebrow">THÊM DẤU ẤN RIÊNG</span><h2>Nội thất & vật dụng</h2></div><span class="section-icon"><svg><use href="#icon-sofa"/></svg></span></div>
-              <p class="section-description">Chọn một món đồ, đặt vào không gian.</p>
-              <div id="library-tabs" class="category-tabs" role="group" aria-label="Loại nội thất"><button data-category="all" class="active">Tất cả</button><button data-category="seating">Ghế</button><button data-category="tables">Bàn</button><button data-category="bedroom">Phòng ngủ</button><button data-category="decor">Trang trí</button></div>
+              <p class="section-description">Chọn một món đồ, đặt vào không gian hoặc sân vườn.</p>
+              <div id="library-tabs" class="category-tabs" role="group" aria-label="Loại nội thất"><button data-category="all" class="active">Tất cả</button><button data-category="seating">Ghế</button><button data-category="tables">Bàn</button><button data-category="bedroom">Phòng ngủ</button><button data-category="decor">Trang trí</button><button data-category="landscape">Sân vườn</button></div>
               <div id="library-list" class="library-grid"></div>
               <div class="tip-card"><svg><use href="#icon-info"/></svg><p>Thiết kế từ những điều nhỏ.<span>Chọn vật thể để đổi màu, xoay hoặc điều chỉnh kích thước.</span></p></div>
             </section>
@@ -111,33 +119,104 @@
             </section>
 
             <section id="panel-house" class="side-panel" hidden>
-              <div class="section-heading"><div><span class="eyebrow">BẮT ĐẦU TỪ KHÔNG GIAN</span><h2>Ngôi nhà của bạn</h2></div><span class="section-icon"><svg><use href="#icon-house"/></svg></span></div><p class="section-description">Đơn vị mét. Kích thước thật giúp bạn đưa ra quyết định chính xác.</p>
-              <div class="dimension-diagram" aria-hidden="true"><div><span>W</span><svg><use href="#icon-plan"/></svg><small>D</small></div><span>TỈ LỆ 1 : 1</span></div>
-              <div class="field-row"><label class="field"><span>Chiều ngang (m)</span><input id="house-width" type="number" value="12" min="6" max="24" step="0.5" /></label><label class="field"><span>Chiều sâu (m)</span><input id="house-depth" type="number" value="10" min="6" max="24" step="0.5" /></label></div>
-              <label class="field"><span>Chiều cao tường (m)</span><input id="house-height" type="number" value="2.8" min="2.2" max="4" step="0.1" /></label><button id="apply-house" class="button button-primary button-full"><svg><use href="#icon-check"/></svg>Áp dụng kích thước</button>
-              <div class="panel-divider"></div><h3 class="subheading">Hiển thị không gian</h3>
+              <div class="section-heading"><div><span class="eyebrow">MÔ HÌNH CÔNG TRÌNH</span><h2>Ngôi nhà của bạn</h2></div><span class="section-icon"><svg><use href="#icon-house"/></svg></span></div>
+              <p class="section-description">Mỗi tầng là một cấu kiện độc lập: sàn, tường, trần, mái, cầu thang và kết cấu.</p>
+
+              <div class="panel-block">
+                <div class="block-head"><h3>Cây tầng</h3><div class="mini-actions"><button type="button" class="mini-button" id="add-floor">+ Thêm</button><button type="button" class="mini-button" id="duplicate-floor">Nhân bản</button><button type="button" class="mini-button danger" id="delete-floor">Xóa</button></div></div>
+                <div id="floor-tree" class="floor-tree"></div>
+              </div>
+
+              <div class="panel-divider"></div>
+              <div class="block-head"><h3>Thông số tầng đang chọn</h3><span id="floor-summary" class="block-summary"></span></div>
+              <label class="field"><span>Tên tầng</span><input id="floor-name" type="text" maxlength="40" /></label>
+              <div class="field-row"><label class="field"><span>Ngang (m)</span><input id="floor-width" type="number" min="4" max="40" step="0.1" /></label><label class="field"><span>Sâu (m)</span><input id="floor-depth" type="number" min="4" max="40" step="0.1" /></label></div>
+              <div class="field-row"><label class="field"><span>Cao độ sàn (m)</span><input id="floor-elevation" type="number" min="-2" max="40" step="0.01" /></label><label class="field"><span>Dày sàn (m)</span><input id="floor-slab" type="number" min="0.1" max="0.6" step="0.01" /></label></div>
+              <div class="field-row"><label class="field"><span>Cao tường (m)</span><input id="floor-wall-height" type="number" min="2.2" max="5" step="0.1" /></label><label class="field"><span>Dày tường (m)</span><input id="floor-wall-thickness" type="number" min="0.08" max="0.4" step="0.01" /></label></div>
+              <div class="field-row"><label class="field"><span>Màu tường</span><input id="floor-wall-color" type="color" /></label><label class="field"><span>Mặt bằng</span><select id="floor-plan"><option value="rooms">2 phòng ngủ + khách/bếp</option><option value="studio">Studio 1 phòng ngủ</option><option value="open">Không gian mở</option></select></label></div>
+              <div class="field-row"><label class="field"><span>Hệ cửa sổ</span><select id="floor-window-pattern"><option value="full">Nhiều cửa sổ</option><option value="large">Cửa lớn</option><option value="minimal">Tối giản</option></select></label><label class="field toggle-field"><span>Ban công</span><input id="floor-balcony" type="checkbox" /></label></div>
+              <div class="field-row"><label class="field"><span>Vật liệu sàn</span><select id="floor-finish-material"><option value="wood">Sàn gỗ</option><option value="tile">Gạch men</option><option value="marble">Đá marble</option><option value="terrazzo">Đá mài</option><option value="concrete">Bê tông</option></select></label><label class="field"><span>Màu sàn</span><input id="floor-finish-color" type="color" /></label></div>
+              <div class="field-row"><label class="field"><span>Trần</span><select id="floor-ceiling-material"><option value="plaster">Thạch cao</option><option value="wood">Gỗ thanh</option><option value="concrete">Bê tông trần</option></select></label><label class="field"><span>Màu trần</span><input id="floor-ceiling-color" type="color" /></label></div>
+              <label class="toggle-row compact-toggle"><span>Bật trần độc lập<small>Trần điều chỉnh riêng cho từng tầng</small></span><input id="floor-ceiling-enabled" type="checkbox" checked /><i class="switch"></i></label>
+              <div class="mini-actions form-actions"><button type="button" class="button button-primary button-full" id="apply-floor"><svg><use href="#icon-check"/></svg>Cập nhật tầng</button><button type="button" class="mini-button" id="relink-elevations">Cân lại cao độ</button></div>
+              <div class="room-list" id="floor-room-list"></div>
+
+              <div class="panel-divider"></div>
+              <h3 class="subheading">Mái & thu nước mưa</h3>
+              <div class="field-row"><label class="field"><span>Kiểu mái</span><select id="roof-style"><option value="gable">Mái dốc 2 mái</option><option value="hip">Mái hông (hip)</option><option value="flat">Mái bằng sân thượng</option></select></label><label class="field"><span>Độ dốc (°)</span><input id="roof-pitch" type="number" min="5" max="60" step="1" /></label></div>
+              <div class="field-row"><label class="field"><span>Độ nhô mái (m)</span><input id="roof-overhang" type="number" min="0" max="2" step="0.05" /></label><label class="field"><span>Màu mái</span><input id="roof-color" type="color" /></label></div>
+              <div class="field-row"><label class="field"><span>Máng xối (L/s/ống)</span><input id="gutter-capacity" type="number" min="0" max="50" step="0.1" /></label><label class="field"><span>Số ống thoát</span><input id="gutter-downpipes" type="number" min="0" max="8" step="1" /></label></div>
+              <label class="field"><span>Mức tắc máng (%)</span><input id="gutter-blockage" type="number" min="0" max="95" step="1" /></label>
+
+              <div class="panel-divider"></div>
+              <h3 class="subheading">Móng & kết cấu sơ bộ</h3>
+              <div class="field-row"><label class="field"><span>Dày móng (m)</span><input id="foundation-thickness" type="number" min="0.15" max="0.8" step="0.01" /></label><label class="field"><span>Rộng móng (m)</span><input id="footing-width" type="number" min="0.3" max="1.5" step="0.05" /></label></div>
+              <div class="field-row"><label class="field"><span>Sâu móng (m)</span><input id="footing-depth" type="number" min="0.3" max="1.5" step="0.05" /></label><label class="field"><span>Hoạt tải (kN/m²)</span><input id="structure-live-load" type="number" min="0.5" max="10" step="0.1" /></label></div>
+              <label class="field"><span>Cạnh cột (m)</span><input id="structure-column-size" type="number" min="0.18" max="0.8" step="0.01" /></label>
+
+              <div class="panel-divider"></div>
+              <h3 class="subheading">Khu đất</h3>
+              <div class="field-row"><label class="field"><span>Ngang (m)</span><input id="site-width" type="number" min="8" max="80" step="0.5" /></label><label class="field"><span>Sâu (m)</span><input id="site-depth" type="number" min="8" max="80" step="0.5" /></label></div>
+              <div class="field-row"><label class="field"><span>Hướng nhà (°)</span><input id="site-orientation" type="number" min="0" max="359" step="1" /></label><label class="field"><span>Loại đất</span><select id="site-soil"><option value="loam">Đất thịt</option><option value="clay">Đất sét</option><option value="sand">Đất cát</option></select></label></div>
+              <label class="field"><span>Cao độ đất (m)</span><input id="site-ground" type="number" min="-2" max="1" step="0.01" /></label>
+
+              <div class="panel-divider"></div>
+              <h3 class="subheading">Hiển thị & mặt cắt</h3>
+              <div class="field-row"><label class="field"><span>Chế độ xem</span><select id="section-mode"><option value="none">Đầy đủ</option><option value="floor">Mặt cắt theo tầng</option><option value="vertical">Mặt cắt dọc</option></select></label></div>
+              <label class="toggle-row"><span>Chỉ hiện tầng đang chọn</span><input id="isolate-floor" type="checkbox" /><i class="switch"></i></label>
+              <label class="toggle-row"><span>Hiện mái</span><input id="toggle-roof" type="checkbox" checked /><i class="switch"></i></label>
+              <label class="toggle-row"><span>Hiện trần</span><input id="toggle-ceilings" type="checkbox" checked /><i class="switch"></i></label>
+              <label class="toggle-row"><span>Hiện sàn</span><input id="toggle-slabs" type="checkbox" checked /><i class="switch"></i></label>
+              <label class="toggle-row"><span>Hiện tường</span><input id="toggle-walls" type="checkbox" checked /><i class="switch"></i></label>
+              <label class="toggle-row"><span>Hiện kết cấu</span><input id="toggle-structure" type="checkbox" checked /><i class="switch"></i></label>
               <label class="toggle-row"><span>Lưới mặt đất</span><input id="toggle-grid" type="checkbox" checked /><i class="switch"></i></label>
-              <label class="toggle-row"><span>Ẩn bớt tường<small>Dễ quan sát không gian bên trong</small></span><input id="toggle-cutaway" type="checkbox" checked /><i class="switch"></i></label>
+              <label class="toggle-row"><span>Mặt cắt nhanh<small>Cắt mái và mặt tiền để xem bên trong</small></span><input id="toggle-cutaway" type="checkbox" /><i class="switch"></i></label>
               <label class="toggle-row"><span>Bóng đổ</span><input id="toggle-shadows" type="checkbox" checked /><i class="switch"></i></label>
+            </section>
+
+            <section id="panel-validate" class="side-panel" hidden>
+              <div class="section-heading"><div><span class="eyebrow">KIỂM TRA ĐỘC LẬP</span><h2>Báo cáo công trình</h2></div><span class="section-icon"><svg><use href="#icon-shield"/></svg></span></div>
+              <p class="section-description">Kiểm tra hình học, liên kết đứng, kết cấu sơ bộ, nước mưa và cây trồng. Không thay thế kỹ sư.</p>
+              <div id="validation-summary" class="validation-summary"></div>
+              <div id="validation-list" class="validation-list"></div>
             </section>
           </div>
 
           <div id="properties-content" hidden>
-            <section id="selection-section" class="side-panel"><div class="section-heading"><div><span class="eyebrow">TINH CHỈNH TỪNG CHI TIẾT</span><h2 id="selected-name">Thuộc tính vật thể</h2></div><span class="section-icon"><svg><use href="#icon-settings"/></svg></span></div><div id="inspector" class="inspector-empty"><div class="empty-icon"><svg><use href="#icon-pointer"/></svg></div><strong>Chọn một vật thể</strong><p>Nhấp vào nội thất hoặc nhân vật trong không gian để chỉnh sửa.</p></div>
+            <section id="selection-section" class="side-panel"><div class="section-heading"><div><span class="eyebrow">TINH CHỈNH TỪNG CHI TIẾT</span><h2 id="selected-name">Thuộc tính vật thể</h2></div><span class="section-icon"><svg><use href="#icon-settings"/></svg></span></div><div id="inspector" class="inspector-empty"><div class="empty-icon"><svg><use href="#icon-pointer"/></svg></div><strong>Chọn một vật thể</strong><p>Nhấp vào nội thất, cây cảnh hoặc nhân vật trong không gian để chỉnh sửa.</p></div>
               <div id="inspector-fields" hidden>
                 <label class="field"><span>Tên vật thể</span><input id="object-name" type="text" maxlength="50" /></label>
                 <h3 class="subheading">Vị trí</h3><div class="field-row"><label class="field"><span>X (m)</span><input id="object-x" type="number" step="0.1" /></label><label class="field"><span>Z (m)</span><input id="object-z" type="number" step="0.1" /></label></div>
-                <label class="field"><span>Góc xoay (°)</span><input id="object-rotation" type="number" step="15" /></label>
-                <div class="panel-divider"></div><h3 class="subheading">Kích thước thực tế</h3><div class="field-row"><label class="field"><span>Ngang (m)</span><input id="object-width" type="number" min="0.1" max="12" step="0.1" /></label><label class="field"><span>Sâu (m)</span><input id="object-depth" type="number" min="0.1" max="12" step="0.1" /></label></div><label class="field"><span>Cao (m)</span><input id="object-height" type="number" min="0.05" max="4" step="0.05" /></label><label class="field"><span>Màu sắc</span><input id="object-color" type="color" value="#c3ad91" /></label>
+                <div class="field-row"><label class="field"><span>Tầng</span><select id="object-floor"></select></label><label class="field"><span>Góc xoay (°)</span><input id="object-rotation" type="number" step="15" /></label></div>
+                <div class="panel-divider"></div><h3 class="subheading">Kích thước thực tế</h3><div class="field-row"><label class="field"><span>Ngang (m)</span><input id="object-width" type="number" min="0.1" max="12" step="0.1" /></label><label class="field"><span>Sâu (m)</span><input id="object-depth" type="number" min="0.1" max="12" step="0.1" /></label></div><label class="field"><span>Cao (m)</span><input id="object-height" type="number" min="0.05" max="12" step="0.05" /></label><label class="field"><span>Màu sắc</span><input id="object-color" type="color" value="#c3ad91" /></label>
+                <div id="plant-care" class="plant-care" hidden>
+                  <div class="panel-divider"></div><h3 class="subheading">Chăm sóc cây</h3>
+                  <p id="plant-species" class="section-note"></p>
+                  <div class="plant-meters">
+                    <div class="plant-meter"><span>Tăng trưởng</span><div class="meter"><i id="plant-growth-bar"></i></div><b id="plant-growth">62%</b></div>
+                    <div class="plant-meter"><span>Độ ẩm đất</span><div class="meter"><i id="plant-water-bar"></i></div><b id="plant-water">74%</b></div>
+                    <div class="plant-meter"><span>Sức khỏe</span><div class="meter"><i id="plant-health-bar"></i></div><b id="plant-health">100%</b></div>
+                  </div>
+                  <button class="button button-secondary button-full" id="water-plant" type="button"><svg><use href="#icon-drop"/></svg>Tưới nước</button>
+                </div>
                 <div class="panel-divider"></div><div class="field-row"><button class="button button-secondary" id="duplicate-object"><svg><use href="#icon-copy"/></svg>Nhân bản</button><button class="button button-danger" id="delete-object"><svg><use href="#icon-trash"/></svg>Xóa</button></div><p class="keyboard-note"><kbd>R</kbd> Xoay vật thể <span>·</span> <kbd>Delete</kbd> Xóa</p>
               </div>
             </section>
           </div>
 
-          <section class="atmosphere-section"><div class="atmosphere-label"><h3>Ánh sáng tự nhiên</h3><span>THỜI GIAN TRONG NGÀY</span></div><div class="light-slider"><svg><use href="#icon-sun"/></svg><input id="time-slider" aria-label="Thời gian trong ngày" type="range" min="0" max="100" value="45" /><svg><use href="#icon-moon"/></svg></div></section>
+          <section class="atmosphere-section"><div class="atmosphere-label"><h3>Ánh sáng tự nhiên</h3><span id="time-label" class="time-readout">10:48</span></div><div class="light-slider"><svg><use href="#icon-sun"/></svg><input id="time-slider" aria-label="Thời gian trong ngày" type="range" min="0" max="100" value="45" /><svg><use href="#icon-moon"/></svg></div></section>
+          <section class="atmosphere-section weather-section"><div class="atmosphere-label"><h3>Thời tiết & khí hậu</h3><span>MÔ PHỎNG TỰ NHIÊN</span></div>
+            <div class="weather-modes" role="group" aria-label="Kiểu thời tiết"><button type="button" data-weather="clear" class="active">Nắng</button><button type="button" data-weather="cloudy">Ít mây</button><button type="button" data-weather="rain">Mưa</button><button type="button" data-weather="storm">Bão</button></div>
+            <label class="field compact-field"><span>Mùa</span><select id="season-select"><option value="spring">Xuân</option><option value="summer">Hè</option><option value="autumn">Thu</option><option value="winter">Đông</option></select></label>
+            <div class="light-slider wind-slider"><svg><use href="#icon-wind"/></svg><input id="wind-slider" aria-label="Sức gió" type="range" min="0" max="100" value="35" /><output id="wind-label">12.6 m/s</output></div>
+            <div class="light-slider wind-slider"><svg><use href="#icon-wind"/></svg><input id="wind-direction-slider" aria-label="Hướng gió" type="range" min="0" max="359" value="225" /><output id="wind-direction-label">225° Tây Nam</output></div>
+            <div class="weather-readout" id="weather-readout"></div>
+            <div class="weather-readout drainage-readout" id="drainage-readout"></div>
+            <label class="toggle-row"><span>Mô phỏng cây trồng<small>Cây lớn lên, cần nước, uốn theo gió và chịu ảnh hưởng thời tiết</small></span><input id="toggle-plants" type="checkbox" checked /><i class="switch"></i></label>
+          </section>
           <section class="project-tools"><button id="import-project"><svg><use href="#icon-upload"/></svg>Mở dự án đã lưu<svg class="trailing-icon"><use href="#icon-chevron"/></svg></button><input id="import-file" type="file" accept="application/json,.json" hidden /><button id="reset-project"><svg><use href="#icon-undo"/></svg>Khôi phục thiết kế mẫu<svg class="trailing-icon"><use href="#icon-chevron"/></svg></button></section>
         </div>
-        <div class="sidebar-footer"><span class="status-dot"></span>Lưu trên thiết bị của bạn<a class="footer-link" href="https://github.com/shirmtry/HTK-DREAM" target="_blank" rel="noreferrer" title="Mã nguồn HTK DREAM trên GitHub">GitHub</a><span>v1.0.0</span></div>
+        <div class="sidebar-footer"><span class="status-dot"></span>Lưu trên thiết bị của bạn<a class="footer-link" href="https://github.com/shirmtry/HTK-DREAM" target="_blank" rel="noreferrer" title="Mã nguồn HTK DREAM trên GitHub">GitHub</a><span>v2.0.0</span></div>
       </aside>
     </div>
     <script type="module" src="/src/main.js"></script>
