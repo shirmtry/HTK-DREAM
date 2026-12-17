@@ -7,7 +7,7 @@
 
 ![Giao diện HTK DREAM V2](docs/preview.png)
 
-> **Trạng thái V2:** mã nguồn V2.0.0 đang được phát triển trên nhánh `feat/htk-dream-realism-v2` và chưa phát hành công khai. Bản phát hành **v1.0.0** vẫn giữ nguyên trên [Releases](https://github.com/shirmtry/HTK-DREAM/releases/latest). Bản cài V2 đã được kiểm chứng cục bộ (xem `docs/V2-REPORT.md`) và sẽ được phát hành sau khi PR được duyệt.
+> **Trạng thái V2:** mã nguồn V2.0.0 đang trong [Pull Request #1](https://github.com/shirmtry/HTK-DREAM/pull/1) trên nhánh `feat/htk-dream-realism-v2` và chưa phát hành công khai. Bản phát hành **v1.0.0** vẫn giữ nguyên trên [Releases](https://github.com/shirmtry/HTK-DREAM/releases/latest). Bản cài V2 đã được kiểm chứng cục bộ (xem `docs/V2-REPORT.md`) và sẽ được phát hành sau khi PR được duyệt.
 
 ## V2 có gì mới
 

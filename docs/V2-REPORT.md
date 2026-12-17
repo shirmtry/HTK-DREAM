@@ -2,7 +2,8 @@
 
 Ngày lập: 2026-12-17  
 Nhánh: `feat/htk-dream-realism-v2`  
-Phiên bản: `2.0.0` (chưa phát hành; bản v1.0.0 vẫn là bản phát hành công khai)
+Phiên bản: `2.0.0` (chưa phát hành; bản v1.0.0 vẫn là bản phát hành công khai)  
+Pull request: https://github.com/shirmtry/HTK-DREAM/pull/1
 
 ## 1. Trạng thái phục hồi
 
@@ -157,8 +158,10 @@ Báo cáo máy đọc: `reports/browser-verification.json`, `reports/desktop-ver
 
 - Nhánh: `feat/htk-dream-realism-v2`
 - Commit cơ sở: `66a32ff feat(building): add multi-storey shell, stairs, weather and plant simulation core`
-- Commit hoàn thiện: xem lịch sử nhánh sau khi push.
-- PR: cập nhật sau khi CI xanh.
+- Commit triển khai: `3e729b7 feat(v2): hierarchical multi-storey building engine with weather, drainage, vegetation and validation`
+- Commit báo cáo/version: `c9ed633 docs(v2): add release candidate report and 2.0.0 packaging metadata`
+- Pull request: https://github.com/shirmtry/HTK-DREAM/pull/1
+- CI trên nhánh và trên PR: **success** (job `test`, Ubuntu, Node 24).
 - Không force-push; giữ nguyên lịch sử `main` và release v1.0.0.
 
 ## 9. Giới hạn / NOT_IMPLEMENTED
