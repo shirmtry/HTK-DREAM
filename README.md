@@ -1,13 +1,14 @@
 # HTK DREAM V2 — Nhà ở 3D nhiều tầng, có mô hình kỹ thuật
 
+**HTK DREAM — Realistic Architectural Building and Environmental Simulation.**
 **Thiết kế nhà nhiều tầng theo kích thước thật 1:1, chỉnh riêng từng tầng, dựng sàn/trần/mái/cầu thang, mô phỏng nắng–mưa–gió, thoát nước mưa và cây trồng — chạy offline trên Windows hoặc trình duyệt.**
 
-[![CI](https://github.com/shirmtry/HTK-DREAM/actions/workflows/ci.yml/badge.svg?branch=feat%2Fhtk-dream-realism-v2)](https://github.com/shirmtry/HTK-DREAM/actions/workflows/ci.yml)
+[![CI](https://github.com/shirmtry/HTK-DREAM/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/shirmtry/HTK-DREAM/actions/workflows/ci.yml)
 [![License](https://img.shields.io/badge/license-MIT-7c8975?style=flat-square)](LICENSE)
 
 ![Giao diện HTK DREAM V2](docs/preview.png)
 
-> **Trạng thái V2:** mã nguồn V2.0.0 đang trong [Pull Request #1](https://github.com/shirmtry/HTK-DREAM/pull/1) trên nhánh `feat/htk-dream-realism-v2` và chưa phát hành công khai. Bản phát hành **v1.0.0** vẫn giữ nguyên trên [Releases](https://github.com/shirmtry/HTK-DREAM/releases/latest). Bản cài V2 đã được kiểm chứng cục bộ (xem `docs/V2-REPORT.md`) và sẽ được phát hành sau khi PR được duyệt.
+> **Trạng thái V2.0.0:** đã phát hành tại [GitHub Releases v2.0.0](https://github.com/shirmtry/HTK-DREAM/releases/tag/v2.0.0) (PR #1 đã được merge vào `main`). Release **v1.0.0** vẫn được giữ nguyên. Ứng dụng chưa ký số; Windows SmartScreen có thể cảnh báo lần đầu.
 
 ## V2 có gì mới
 
@@ -45,13 +46,27 @@
 
 ## Cài đặt
 
-### Bản phát hành
-Bản **v1.0.0** hiện có trên [Releases](https://github.com/shirmtry/HTK-DREAM/releases/latest):
+### Tải HTK DREAM V2.0.0 (Windows 10/11, 64-bit)
 
-| Tệp | Cách dùng |
-| --- | --- |
-| `HTK-DREAM-Setup-1.0.0.exe` | Cài đặt Windows 10/11 64-bit |
-| `HTK-DREAM-Portable-1.0.0.zip` | Giải nén và chạy `HTK DREAM.exe` |
+Trang phát hành: **[GitHub Releases v2.0.0](https://github.com/shirmtry/HTK-DREAM/releases/tag/v2.0.0)**
+
+| Tệp | Tải về | Kích thước |
+| --- | --- | --- |
+| **Windows Installer — NSIS** | [`HTK-DREAM-Setup-2.0.0.exe`](https://github.com/shirmtry/HTK-DREAM/releases/download/v2.0.0/HTK-DREAM-Setup-2.0.0.exe) | 123.467.964 bytes (~118 MB) |
+| **Portable Version — ZIP** | [`HTK-DREAM-Portable-2.0.0.zip`](https://github.com/shirmtry/HTK-DREAM/releases/download/v2.0.0/HTK-DREAM-Portable-2.0.0.zip) | 161.014.480 bytes (~154 MB) |
+
+SHA-256 của bản phát hành:
+
+```text
+1648b370409f71d941978786c545b969766a310c503336b2f808841412825083  HTK-DREAM-Setup-2.0.0.exe
+18c9d8dafa4cfe52fadc143bc048cf8811f2d0e85208ab0e35ba054da10c3db6  HTK-DREAM-Portable-2.0.0.zip
+```
+
+**Cài đặt NSIS:** nhấp đúp tệp `.exe`, chọn thư mục cài đặt, để trình cài tạo lối tắt Desktop/Start Menu; có thể gỡ cài đặt trong Windows Settings. **Bản portable:** giải nén ZIP ra thư mục bất kỳ rồi chạy `HTK DREAM.exe`; không cần cài đặt hay kết nối mạng.
+
+Ứng dụng chạy offline. Dự án được tự động lưu trong dữ liệu ứng dụng trên thiết bị; dùng **Xuất dự án** để sao lưu JSON hoặc **Mở dự án đã lưu** để nhập lại. Bản phát hành **v1.0.0** vẫn có tại [Releases](https://github.com/shirmtry/HTK-DREAM/releases/tag/v1.0.0).
+
+> Bản dựng chưa ký số, nên Windows SmartScreen có thể cảnh báo lần đầu. Chọn **Thông tin thêm → Vẫn chạy**.
 
 ### Từ mã nguồn (V2)
 
@@ -73,7 +88,15 @@ npm run test:browser   # E2E Playwright (cần dev server)
 npm run test:desktop   # build + kiểm thử Electron
 ```
 
-Kết quả V2 gần nhất: **36/36 unit test**, **17/17 kiểm tra trình duyệt**, **6/6 kiểm tra Electron** (bản dev, bản cài và bản portable). Chi tiết trong `docs/V2-REPORT.md` và thư mục `reports/` (được tạo khi chạy test).
+Kết quả xác minh V2.0.0 gần nhất:
+
+- **Unit:** 36/36 bài kiểm thử đạt.
+- **Browser E2E:** 17/17 kiểm tra đạt; 0 lỗi trang/console; kiểm tra mặc định **41 PASS / 0 WARNING / 0 FAIL / 1 NOT_VERIFIABLE** (mục chứng nhận kết cấu chuyên nghiệp).
+- **Electron:** 6/6 kiểm tra đạt trên bản cài NSIS; 6/6 trên bản portable ZIP.
+- **Build production:** đạt; **CI trên nhánh và PR:** thành công.
+- Artifact phát hành đã được tải lại công khai từ GitHub và có SHA-256 khớp hoàn toàn với bản dựng cục bộ.
+
+Chi tiết trong `docs/V2-REPORT.md`; log/JSON kiểm thử nằm trong `reports/` (được tạo khi chạy test).
 
 ## Mô hình dữ liệu rút gọn
 
@@ -122,6 +145,22 @@ tests/               36 bài kiểm thử logic và hình học
 - Chưa tối ưu hóa instancing/merge hình học cho công trình rất lớn; cảnh mặc định 3 tầng có khoảng 2.000 draw call.
 
 Chi tiết đầy đủ về mô hình vật lý, kiểm thử và giới hạn: [`docs/V2-REPORT.md`](docs/V2-REPORT.md).
+
+## Hướng phát triển
+
+Các mục sau **chưa được triển khai** và không được tính là tính năng hiện có:
+
+- Trình vẽ tường/phòng/cửa tự do và chỉnh vùng phòng.
+- Tường nhiều lớp vật liệu, cách nhiệt và mô hình ẩm.
+- Nắng theo từng phòng bằng ray-tracing và bóng che của công trình/cây xung quanh.
+- Mô hình thủy lực máng/ống chi tiết hơn và mưa xiên theo gió.
+- FEA sơ bộ hoặc xuất mô hình sang công cụ kết cấu chuyên nghiệp.
+- NPC leo cầu thang/thang máy và lịch sinh hoạt.
+- Tối ưu instancing/merge hình học cho công trình lớn.
+
+## Đóng góp
+
+Repository hiện chưa có `CONTRIBUTING.md` chính thức. Có thể mở issue hoặc pull request mô tả rõ phạm vi thay đổi; không force-push và không đưa tệp cài đặt/zip lớn vào Git — dùng GitHub Releases cho artifact.
 
 ## Giấy phép
 
