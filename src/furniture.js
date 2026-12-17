@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { createPlantVisual, isPlantType } from './plants.js';
 
 export const CATALOG = [
   { type: 'sofa', name: 'Sofa vải', category: 'seating', width: 2.55, depth: 0.95, height: 0.86, color: '#d2c9b8' },
@@ -11,7 +12,9 @@ export const CATALOG = [
   { type: 'bed', name: 'Giường đôi', category: 'bedroom', width: 1.8, depth: 2.2, height: 0.95, color: '#bdc1aa' },
   { type: 'wardrobe', name: 'Tủ quần áo', category: 'bedroom', width: 1.7, depth: 0.6, height: 2.15, color: '#d6cfbd' },
   { type: 'desk', name: 'Bàn làm việc', category: 'tables', width: 1.4, depth: 0.65, height: 0.76, color: '#ae8e68' },
-  { type: 'plant', name: 'Cây trong nhà', category: 'decor', width: 0.65, depth: 0.65, height: 1.45, color: '#6f865c' },
+  { type: 'plant', name: 'Cây trong nhà', category: 'decor', width: 0.65, depth: 0.65, height: 1.45, color: '#6f865c', plant: true },
+  { type: 'monstera', name: 'Trầu bà lá xẻ', category: 'decor', width: 0.75, depth: 0.75, height: 1.25, color: '#54785c', plant: true },
+  { type: 'herb', name: 'Khay thảo mộc', category: 'decor', width: 0.85, depth: 0.36, height: 0.42, color: '#7a9160', plant: true },
   { type: 'vanity', name: 'Tủ lavabo', category: 'decor', width: 1.2, depth: 0.55, height: 0.86, color: '#9aa68e' },
   { type: 'toilet', name: 'Bồn vệ sinh', category: 'decor', width: 0.42, depth: 0.72, height: 0.78, color: '#f2f1e9' },
   { type: 'shower', name: 'Buồng tắm kính', category: 'decor', width: 1.15, depth: 1.15, height: 2.1, color: '#d1e1d9' },
@@ -22,6 +25,7 @@ const mat = (color, roughness = 0.75, extra = {}) => new THREE.MeshStandardMater
 /** Furniture is created around its ground-level centre; x/z size matches its catalogue footprint. */
 export function createFurniture(item) {
   const spec = { ...CATALOG.find(entry => entry.type === item.type), ...item };
+  if (isPlantType(spec.type)) return createPlantVisual(spec);
   const group = new THREE.Group();
   group.name = spec.name || spec.type;
   const w = spec.width || 1;
@@ -188,60 +192,77 @@ export function createFurniture(item) {
     cylinder(0.022, 0.022, h * 0.76, 0, h * 0.38, 0, dark, 12);
     cylinder(w * 0.31, w * 0.49, h * 0.24, 0, h * 0.88, 0, mat(spec.color, 0.95));
     cylinder(w * 0.46, w * 0.46, 0.008, 0, h * 0.762, 0, mat('#fff2cd', 1, { emissive: '#f6dfad', emissiveIntensity: 0.4 }));
-  } else if (spec.type === 'plant') {
-    const radius = Math.min(w, d) * 0.3;
-    cylinder(radius, radius * 0.78, h * 0.28, 0, h * 0.14, 0, mat('#c9b59b'));
-    cylinder(radius * 0.89, radius * 0.89, 0.02, 0, h * 0.28, 0, mat('#5c4e35'));
-    cylinder(0.024, 0.035, h * 0.63, 0, h * 0.55, 0, mat('#7b6d48'), 8);
-    const foliage = mat(spec.color || '#71865e');
-    for (let i = 0; i < 10; i++) {
-      const angle = i * 2.39996;
-      const leaf = new THREE.Mesh(new THREE.SphereGeometry(1, 10, 7), foliage);
-      leaf.scale.set(w * 0.22, h * 0.105, d * 0.09);
-      leaf.position.set(Math.sin(angle) * w * 0.24, h * (0.48 + i * 0.045), Math.cos(angle) * d * 0.24);
-      leaf.rotation.set(0.2, -angle, Math.sin(angle) * 0.5);
-      leaf.castShadow = true;
-      group.add(leaf);
-    }
   } else {
     box(w, h, d, 0, h / 2, 0);
   }
   return group;
 }
 
-export function defaultFurniture({ width = 12, depth = 10 } = {}) {
+export function defaultFurniture({ width = 12, depth = 10, floors = 1 } = {}) {
   const sx = width / 12;
   const sz = depth / 10;
   const items = [
-    ['rug', -2.8, 1.35, 0],
-    ['sofa', -2.85, 0.18, 0],
-    ['coffee-table', -2.85, 1.65, 0],
-    ['lamp', -4.6, 0.1, 0],
-    ['plant', -5.35, 3.7, 0],
-    ['kitchen', -3.25, -4.54, 0],
-    ['dining-table', -2.7, -2.35, 0],
-    ['chair', -3.27, -3.1, 0],
-    ['chair', -2.15, -3.1, 0],
-    ['chair', -3.27, -1.6, Math.PI],
-    ['chair', -2.15, -1.6, Math.PI],
-    ['plant', -0.05, -4.25, 0],
-    ['bed', 3.85, -2.9, 0],
-    ['wardrobe', 5.55, -1.2, -Math.PI / 2],
-    ['plant', 2.25, -4.35, 0],
-    ['vanity', 2.75, 0.4, 0],
-    ['toilet', 5.45, 2.0, -Math.PI / 2],
-    ['shower', 5.18, 4.15, Math.PI],
-    ['plant', 2.3, 4.3, 0],
+    ['rug', -2.8, 1.35, 0, 0],
+    ['sofa', -2.85, 0.18, 0, 0],
+    ['coffee-table', -2.85, 1.65, 0, 0],
+    ['lamp', -1.15, 0.15, 0, 0],
+    ['plant', -4.0, 2.8, 0, 0],
+    ['kitchen', -3.25, -4.54, 0, 0],
+    ['dining-table', -2.7, -2.35, 0, 0],
+    ['chair', -3.27, -3.1, 0, 0],
+    ['chair', -2.15, -3.1, 0, 0],
+    ['chair', -3.27, -1.6, Math.PI, 0],
+    ['chair', -2.15, -1.6, Math.PI, 0],
+    ['plant', -0.05, -4.25, 0, 0],
+    ['bed', 3.85, -2.9, 0, 0],
+    ['wardrobe', 5.55, -1.2, -Math.PI / 2, 0],
+    ['plant', 2.25, -4.35, 0, 0],
+    ['vanity', 2.75, 0.4, 0, 0],
+    ['toilet', 5.4, 2.0, -Math.PI / 2, 0],
+    ['shower', 5.18, 4.15, Math.PI, 0],
+    ['plant', 2.3, 4.3, 0, 0],
   ];
-  return items.map(([type, x, z, rotation], index) => {
+  if (floors >= 2) {
+    items.push(
+      ['rug', -2.8, 1.35, 0, 1],
+      ['sofa', -2.85, 0.18, 0, 1],
+      ['coffee-table', -2.85, 1.65, 0, 1],
+      ['lamp', -1.15, 0.15, 0, 1],
+      ['herb', -3.6, 3.9, 0, 1],
+      ['monstera', -1.0, 2.9, 0, 1],
+      ['plant', -1.2, 4.35, 0, 1],
+      ['desk', -3.25, -4.42, 0, 1],
+      ['chair', -3.25, -3.5, Math.PI, 1],
+      ['plant', -5.25, -4.35, 0, 1],
+      ['bed', 3.85, -2.9, 0, 1],
+      ['wardrobe', 5.48, -1.2, -Math.PI / 2, 1],
+      ['plant', 2.25, -4.35, 0, 1],
+      ['vanity', 2.75, 0.4, 0, 1],
+      ['toilet', 5.4, 2.0, -Math.PI / 2, 1],
+      ['shower', 5.18, 4.15, Math.PI, 1],
+      ['plant', 2.3, 4.3, 0, 1],
+    );
+  }
+  return items.map(([type, x, z, rotation, floor], index) => {
     const spec = CATALOG.find(item => item.type === type);
     const scale = Math.min(1, sx, sz);
     let placedX = x * sx;
     let placedZ = z * sz;
     // Wall clearances stay in metres, even when the room becomes smaller.
-    if (type === 'kitchen') placedZ = -depth / 2 + 0.14 + spec.depth * scale / 2;
+    if (type === 'kitchen') placedZ = -depth / 2 + 0.2 + spec.depth * scale / 2;
     if (type === 'vanity') placedZ = 0.15 + spec.depth * scale / 2;
     if (type === 'wardrobe') placedX = width / 2 - 0.2 - spec.depth * scale / 2;
-    return { ...spec, id: `furniture-${index + 1}`, x: placedX, z: placedZ, rotation, width: spec.width * scale, depth: spec.depth * scale, height: spec.height * scale };
+    const item = {
+      id: `furniture-${index + 1}`, type: spec.type, name: spec.name, x: placedX, z: placedZ, floor,
+      rotation, width: spec.width * scale, depth: spec.depth * scale, height: spec.height * scale, color: spec.color,
+    };
+    if (isPlantType(type)) {
+      item.growth = clamp01(0.52 + (index % 5) * 0.08);
+      item.water = 68 + (index % 4) * 6;
+      item.health = 100;
+    }
+    return item;
   });
 }
+
+function clamp01(value) { return Math.min(1, Math.max(0.12, value)); }
