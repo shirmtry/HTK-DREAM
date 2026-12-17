@@ -1,35 +1,52 @@
 import * as THREE from 'three';
 import {
-  SLAB_THICKNESS, WALL_THICKNESS, FLOOR_BASE, FLOOR_FINISHES, floorTop, ceilingBase,
-  stairLayout, stairWell, gableRise, deckRect, subtractRect, interiorBounds, clamp,
+  FLOOR_FINISHES, DEFAULT_WALL_THICKNESS, floorBounds, interiorBounds, deckRect, siteGroundTop,
+  subtractRect, stairLayoutForPair, stairFootprint, stairWellForFloor, stairGuardZ, stairArrivalZ, stairLandingRect,
+  planLayout, wallCollidersForFloor, structuralLayout, roofMetrics, roofBaseElevation, buildingBounds, stairHoleArea,
+  clamp,
 } from './building.js';
 
-const wallMaterial = () => new THREE.MeshStandardMaterial({ color: '#f6f2e9', roughness: 0.9 });
-const innerWallMaterial = () => new THREE.MeshStandardMaterial({ color: '#f8f5ee', roughness: 0.9 });
-const structureMaterial = () => new THREE.MeshStandardMaterial({ color: '#ebe7dd', roughness: 0.95 });
-const frameMaterial = () => new THREE.MeshStandardMaterial({ color: '#faf7f0', roughness: 0.5 });
-const timberMaterial = () => new THREE.MeshStandardMaterial({ color: '#b58558', roughness: 0.78 });
-const darkMetal = () => new THREE.MeshStandardMaterial({ color: '#5d6058', roughness: 0.35, metalness: 0.55 });
-const glassMaterial = () => new THREE.MeshStandardMaterial({ color: '#cfe1e6', roughness: 0.08, metalness: 0.1, transparent: true, opacity: 0.24, depthWrite: false, side: THREE.DoubleSide });
-const copingMaterial = () => new THREE.MeshStandardMaterial({ color: '#e3ded2', roughness: 0.7 });
+const WALL_T = DEFAULT_WALL_THICKNESS;
+const materialCache = new Map();
+const textureCache = new Map();
+const shared = {
+  glass: new THREE.MeshStandardMaterial({ color: '#cfe1e6', roughness: 0.08, metalness: 0.1, transparent: true, opacity: 0.24, depthWrite: false, side: THREE.DoubleSide }),
+  railGlass: new THREE.MeshStandardMaterial({ color: '#cfe1e6', roughness: 0.1, transparent: true, opacity: 0.2, depthWrite: false, side: THREE.DoubleSide }),
+  darkMetal: new THREE.MeshStandardMaterial({ color: '#5d6058', roughness: 0.35, metalness: 0.55 }),
+  timber: new THREE.MeshStandardMaterial({ color: '#a97c52', roughness: 0.68 }),
+  tread: new THREE.MeshStandardMaterial({ color: '#b88b5d', roughness: 0.7 }),
+  riser: new THREE.MeshStandardMaterial({ color: '#efece4', roughness: 0.9 }),
+  plaster: new THREE.MeshStandardMaterial({ color: '#ebe7dd', roughness: 0.95 }),
+  frame: new THREE.MeshStandardMaterial({ color: '#faf7f0', roughness: 0.5 }),
+  skirting: new THREE.MeshStandardMaterial({ color: '#ded7c9', roughness: 0.8 }),
+  concrete: new THREE.MeshStandardMaterial({ color: '#c9c5ba', roughness: 0.9 }),
+  footing: new THREE.MeshStandardMaterial({ color: '#bdb7a9', roughness: 0.95 }),
+  stone: new THREE.MeshStandardMaterial({ color: '#d4cfc2', roughness: 0.95 }),
+  deck: new THREE.MeshStandardMaterial({ color: '#c49a6c', roughness: 0.78 }),
+  planter: new THREE.MeshStandardMaterial({ color: '#ded8cb', roughness: 0.9 }),
+  bush: new THREE.MeshStandardMaterial({ color: '#7b916c', roughness: 0.95, flatShading: true }),
+  gutter: new THREE.MeshStandardMaterial({ color: '#7c827d', roughness: 0.4, metalness: 0.55 }),
+  edge: new THREE.MeshStandardMaterial({ color: '#e9e4d8', roughness: 0.8 }),
+  ridge: new THREE.MeshStandardMaterial({ color: '#8e4731', roughness: 0.7 }),
+};
 
-function hexToRgb(hex) {
-  const value = parseInt(String(hex || '#c8a678').replace('#', ''), 16);
-  if (!Number.isFinite(value)) return [200, 166, 120];
-  return [(value >> 16) & 255, (value >> 8) & 255, value & 255];
-}
-
-function tint(hex, factor) {
-  const [r, g, b] = hexToRgb(hex);
-  return [clamp(Math.round(r * factor), 0, 255), clamp(Math.round(g * factor), 0, 255), clamp(Math.round(b * factor), 0, 255)];
+function cachedMaterial(key, factory) {
+  if (!materialCache.has(key)) materialCache.set(key, factory());
+  return materialCache.get(key);
 }
 
 function hash(x, y) {
-  const n = Math.sin(x * 127.1 + y * 311.7) * 43758.5453;
-  return n - Math.floor(n);
+  const value = Math.sin(x * 127.1 + y * 311.7) * 43758.5453;
+  return value - Math.floor(value);
 }
 
-function makeTexture(size, painter, repeatX = 1, repeatY = 1) {
+function parseColor(hex) {
+  const value = parseInt(String(hex || '#ffffff').replace('#', ''), 16);
+  return Number.isFinite(value) ? [(value >> 16) & 255, (value >> 8) & 255, value & 255] : [255, 255, 255];
+}
+
+function dataTexture(key, size, painter, repeatX = 1, repeatY = 1) {
+  if (textureCache.has(key)) return textureCache.get(key);
   const data = new Uint8Array(size * size * 4);
   for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
     const [r, g, b] = painter(x, y);
@@ -43,74 +60,76 @@ function makeTexture(size, painter, repeatX = 1, repeatY = 1) {
   texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
   texture.repeat.set(repeatX, repeatY);
   texture.colorSpace = THREE.SRGBColorSpace;
-  texture.magFilter = THREE.LinearFilter;
-  texture.minFilter = THREE.LinearMipmapLinearFilter;
   texture.generateMipmaps = true;
+  texture.minFilter = THREE.LinearMipmapLinearFilter;
   texture.needsUpdate = true;
+  textureCache.set(key, texture);
   return texture;
 }
 
 export function floorTexture(kind, color, repeatX = 1, repeatY = 1) {
-  const size = 128;
-  const rgb = hexToRgb(color);
-  return makeTexture(size, (x, y) => {
+  const rgb = parseColor(color);
+  const key = `floor:${kind}:${color}:${repeatX.toFixed(2)}:${repeatY.toFixed(2)}`;
+  return dataTexture(key, 128, (x, y) => {
     if (kind === 'tile') {
-      if (x % 32 < 2 || y % 32 < 2) return tint(color, 0.76);
-      const bevel = (x % 32 === 2 || y % 32 === 2) ? 0.94 : 1;
+      if (x % 32 < 2 || y % 32 < 2) return [rgb[0] * 0.76, rgb[1] * 0.76, rgb[2] * 0.76];
+      const bevel = x % 32 === 2 || y % 32 === 2 ? 0.94 : 1;
       return [rgb[0] * bevel, rgb[1] * bevel, rgb[2] * bevel];
     }
     if (kind === 'marble') {
       const vein = Math.sin((x + y * 0.72) * 0.065 + Math.sin(x * 0.035) * 2.1 + Math.sin(y * 0.025) * 1.4);
       const shade = 0.93 + 0.05 * vein + (hash(x, y) - 0.5) * 0.025;
-      const cool = vein < -0.86 ? 0.86 : 1;
-      return [rgb[0] * shade * cool, rgb[1] * shade * cool, rgb[2] * shade * cool];
+      return [rgb[0] * shade, rgb[1] * shade, rgb[2] * shade];
     }
     if (kind === 'terrazzo') {
       const cell = hash(Math.floor(x / 4), Math.floor(y / 4));
       const shade = 0.97 + (hash(x, y) - 0.5) * 0.05;
-      let factor = [1, 1, 1];
-      if (cell > 0.87) factor = [0.78, 0.72, 0.64];
-      else if (cell > 0.78) factor = [1.06, 1.03, 0.97];
+      const factor = cell > 0.87 ? [0.78, 0.72, 0.64] : cell > 0.78 ? [1.06, 1.03, 0.97] : [1, 1, 1];
       return [rgb[0] * shade * factor[0], rgb[1] * shade * factor[1], rgb[2] * shade * factor[2]];
     }
     if (kind === 'concrete') {
-      const shade = 0.92 + (hash(Math.floor(x / 3), Math.floor(y / 3)) - 0.5) * 0.09 + (hash(x, y) - 0.5) * 0.04;
-      const joint = (x % 64 < 2 || y % 64 < 2) ? 0.86 : 1;
+      const shade = 0.92 + (hash(Math.floor(x / 3), Math.floor(y / 3)) - 0.5) * 0.09;
+      const joint = x % 64 < 2 || y % 64 < 2 ? 0.86 : 1;
       return [rgb[0] * shade * joint, rgb[1] * shade * joint, rgb[2] * shade * joint];
     }
-    const plankRow = Math.floor(y / 16);
-    const offset = (plankRow % 2) * 20;
-    const seam = (y % 16 < 1 || (x + offset) % 40 < 1) ? 0.7 : 1;
-    const grain = 0.92 + 0.07 * Math.sin((x + offset) * 0.22 + y * 0.37 + plankRow * 1.7) + (hash(x, y) - 0.5) * 0.05;
-    const tone = 0.96 + ((plankRow * 37) % 7) * 0.012;
-    return [rgb[0] * grain * seam * tone, rgb[1] * grain * seam * tone, rgb[2] * grain * seam * tone];
+    const row = Math.floor(y / 16);
+    const offset = (row % 2) * 20;
+    const seam = y % 16 < 1 || (x + offset) % 40 < 1 ? 0.72 : 1;
+    const grain = 0.92 + 0.07 * Math.sin((x + offset) * 0.22 + y * 0.37 + row * 1.7) + (hash(x, y) - 0.5) * 0.05;
+    return [rgb[0] * grain * seam, rgb[1] * grain * seam, rgb[2] * grain * seam];
   }, repeatX, repeatY);
 }
 
-function roofTexture(repeatX, repeatY) {
-  const size = 128;
-  return makeTexture(size, (x, y) => {
+function roofTexture(color, repeatX = 1, repeatY = 1) {
+  const rgb = parseColor(color);
+  const key = `roof:${color}:${repeatX.toFixed(1)}:${repeatY.toFixed(1)}`;
+  return dataTexture(key, 128, (x, y) => {
     const row = Math.floor(y / 16);
     const shift = (row % 2) * 12;
     const col = (x + shift) % 24;
     const curve = 0.78 + 0.24 * Math.abs(Math.sin((col / 24) * Math.PI));
-    const seam = (y % 16 < 2 || col < 2) ? 0.72 : 1;
+    const seam = y % 16 < 2 || col < 2 ? 0.72 : 1;
     const variation = 0.94 + ((row * 13 + Math.floor((x + shift) / 24) * 7) % 5) * 0.016;
-    return [184 * curve * seam * variation, 90 * curve * seam * variation, 60 * curve * seam * variation];
+    return [rgb[0] * curve * seam * variation, rgb[1] * curve * seam * variation, rgb[2] * curve * seam * variation];
   }, repeatX, repeatY);
 }
 
 function finishMaterial(finish, width, depth) {
   const definition = FLOOR_FINISHES.find(entry => entry.id === finish?.material) || FLOOR_FINISHES[0];
   const color = finish?.color || definition.color;
-  const repeatX = width / (definition.id === 'tile' ? 0.8 : definition.id === 'wood' ? 2.2 : 2.2);
-  const repeatY = depth / (definition.id === 'tile' ? 0.8 : definition.id === 'wood' ? 2.2 : 2.2);
-  return new THREE.MeshStandardMaterial({
-    map: floorTexture(definition.id, color, repeatX, repeatY),
+  return cachedMaterial(`finish:${definition.id}:${color}:${width.toFixed(1)}:${depth.toFixed(1)}`, () => new THREE.MeshStandardMaterial({
+    map: floorTexture(definition.id, color, width / (definition.id === 'tile' ? 0.8 : 2.2), depth / (definition.id === 'tile' ? 0.8 : 2.2)),
     roughness: definition.id === 'marble' ? 0.32 : definition.id === 'tile' ? 0.42 : 0.72,
     metalness: definition.id === 'marble' ? 0.06 : 0,
     name: 'Finish_' + definition.id,
-  });
+  }));
+}
+
+function wallMaterial(color) {
+  return cachedMaterial('wall:' + color, () => new THREE.MeshStandardMaterial({ color, roughness: 0.9, name: 'WallFinish' }));
+}
+function ceilingMaterial(color) {
+  return cachedMaterial('ceiling:' + color, () => new THREE.MeshStandardMaterial({ color, roughness: 0.92, name: 'CeilingFinish' }));
 }
 
 function addBox(parent, material, width, height, depth, x, y, z, options = {}) {
@@ -123,10 +142,11 @@ function addBox(parent, material, width, height, depth, x, y, z, options = {}) {
   return mesh;
 }
 
-function addWindowUnit(parent, { axis, fixed, a, b, y0, y1, frames, glass }) {
+function addWindowUnit(parent, { axis, fixed, a, b, y0, y1, thickness, frames, glass }) {
   const width = b - a, height = y1 - y0;
   if (width < 0.15 || height < 0.15) return;
   const unit = new THREE.Group();
+  unit.name = 'Window';
   const bar = 0.055;
   const addBar = (w, h, d, x, y) => {
     const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), frames);
@@ -136,104 +156,27 @@ function addWindowUnit(parent, { axis, fixed, a, b, y0, y1, frames, glass }) {
   const pane = new THREE.Mesh(new THREE.BoxGeometry(width - 0.06, height - 0.06, 0.016), glass);
   pane.castShadow = false;
   unit.add(pane);
-  addBar(width, bar, WALL_THICKNESS * 0.85, 0, height / 2 - bar / 2);
-  addBar(width, bar, WALL_THICKNESS * 0.85, 0, -height / 2 + bar / 2);
-  addBar(bar, height, WALL_THICKNESS * 0.85, -width / 2 + bar / 2, 0);
-  addBar(bar, height, WALL_THICKNESS * 0.85, width / 2 - bar / 2, 0);
-  if (width > 1.25) addBar(bar * 0.75, height - 0.02, WALL_THICKNESS * 0.5, 0, 0);
-  addBar(width + 0.12, 0.045, WALL_THICKNESS + 0.12, 0, -height / 2 - 0.022);
+  addBar(width, bar, thickness * 0.85, 0, height / 2 - bar / 2);
+  addBar(width, bar, thickness * 0.85, 0, -height / 2 + bar / 2);
+  addBar(bar, height, thickness * 0.85, -width / 2 + bar / 2, 0);
+  addBar(bar, height, thickness * 0.85, width / 2 - bar / 2, 0);
+  if (width > 1.25) addBar(bar * 0.75, height - 0.02, thickness * 0.5, 0, 0);
+  addBar(width + 0.12, 0.045, thickness + 0.12, 0, -height / 2 - 0.022);
   const cy = (y0 + y1) / 2;
   if (axis === 'x') unit.position.set((a + b) / 2, cy, fixed);
   else { unit.rotation.y = Math.PI / 2; unit.position.set(fixed, cy, (a + b) / 2); }
   parent.add(unit);
 }
 
-function planLayout(house) {
-  const W = house.width, D = house.depth, H = house.height;
-  const sx = W / 12, sz = D / 10;
-  const partitionX = 1.7 * sx;
-  const entryWidth = Math.min(1.6, W * 0.16);
-  const winSill = 0.82;
-  const winHeight = clamp(H - winSill - 0.22, 0.6, 1.55);
-  const highSill = clamp(H * 0.32, 0.75, 1.05);
-  const highHeight = clamp(H - highSill - 0.22, 0.6, 1.75);
-  const doorHeight = Math.min(2.2, H - 0.2);
-  const backWindows = [
-    { center: -2.9 * sx, width: Math.min(2.7 * sx, W * 0.3), sill: winSill, height: winHeight, type: 'window' },
-    { center: 3.8 * sx, width: Math.min(2.25 * sx, W * 0.26), sill: winSill, height: winHeight, type: 'window' },
-  ];
-  const rightWindows = [
-    { center: -2.45 * sz, width: Math.min(2.15 * sz, D * 0.3), sill: winSill, height: winHeight, type: 'window' },
-    { center: 2.5 * sz, width: Math.min(1.5 * sz, D * 0.22), sill: winSill, height: winHeight, type: 'window' },
-  ];
-  const leftWindows = [
-    { center: -2.6 * sz, width: Math.min(1.8 * sz, D * 0.26), sill: winSill, height: winHeight, type: 'window' },
-    { center: 1.3 * sz, width: Math.min(2.5 * sz, D * 0.32), sill: winSill, height: winHeight, type: 'window' },
-  ];
-  const frontGroundWindows = [
-    { center: -3.3 * sx, width: Math.min(2.2 * sx, W * 0.22), sill: winSill, height: winHeight, type: 'window' },
-    { center: 3.3 * sx, width: Math.min(2.0 * sx, W * 0.2), sill: winSill, height: winHeight, type: 'window' },
-  ];
-  const frontUpperWindows = [
-    { center: -3.4 * sx, width: Math.min(2.1 * sx, W * 0.22), sill: highSill, height: highHeight, type: 'window' },
-    { center: 0, width: Math.min(1.7, W * 0.16), sill: 0.28, height: clamp(H - 0.55, 1.2, 2.15), type: 'window' },
-    { center: 3.4 * sx, width: Math.min(1.9 * sx, W * 0.2), sill: highSill, height: highHeight, type: 'window' },
-  ];
-  const doorX = Math.min(W / 2 - 0.9, partitionX + 1.45 * sx);
-  const partitionDoors = [
-    { center: -1.05 * sz, width: 1.0, sill: 0, height: Math.min(2.1, H - 0.25), type: 'door' },
-    { center: 2.0 * sz, width: 1.0, sill: 0, height: Math.min(2.1, H - 0.25), type: 'door' },
-  ];
-  return {
-    W, D, H, sx, sz, partitionX, entryWidth, doorX,
-    walls: floor => ({
-      back: { axis: 'x', fixed: -D / 2, start: -W / 2, end: W / 2, openings: backWindows },
-      left: { axis: 'z', fixed: -W / 2, start: -D / 2, end: D / 2, openings: leftWindows },
-      right: { axis: 'z', fixed: W / 2, start: -D / 2, end: D / 2, openings: rightWindows },
-      front: {
-        axis: 'x', fixed: D / 2, start: -W / 2, end: W / 2,
-        openings: floor === 0
-          ? [{ center: 0, width: entryWidth, sill: 0, height: doorHeight, type: 'door' }, ...frontGroundWindows]
-          : frontUpperWindows,
-      },
-      partition: { axis: 'z', fixed: partitionX, start: -D / 2, end: D / 2, openings: partitionDoors },
-      cross: { axis: 'x', fixed: 0, start: partitionX, end: W / 2, openings: [{ center: doorX, width: 1.0, sill: 0, height: Math.min(2.1, H - 0.25), type: 'door' }] },
-    }),
-  };
-}
-
-function addSegmentCollider(list, axis, fixed, a, b) {
-  if (b - a < 0.02) return;
-  const half = WALL_THICKNESS / 2;
-  if (axis === 'x') list.push({ minX: a, maxX: b, minZ: fixed - half, maxZ: fixed + half });
-  else list.push({ minX: fixed - half, maxX: fixed + half, minZ: a, maxZ: b });
-}
-
-function wallCollidersForFloor(layout, floor) {
-  const result = [];
-  const walls = layout.walls(floor);
-  for (const spec of Object.values(walls)) {
-    const doors = spec.openings.filter(opening => opening.type === 'door').sort((a, b) => a.center - b.center);
-    let cursor = spec.start;
-    for (const door of doors) {
-      const a = clamp(door.center - door.width / 2, spec.start, spec.end);
-      const b = clamp(door.center + door.width / 2, spec.start, spec.end);
-      addSegmentCollider(result, spec.axis, spec.fixed, cursor, a);
-      cursor = b;
-    }
-    addSegmentCollider(result, spec.axis, spec.fixed, cursor, spec.end);
-  }
-  return result;
-}
-
-function buildWallGeometry(parent, spec, base, height, materials, name) {
+function buildWallGeometry(parent, spec, floor, materials, name) {
+  const base = floor.elevation;
+  const height = floor.wallHeight;
+  const thickness = floor.wallThickness;
   const { axis, fixed, start, end, openings } = spec;
   const y0 = base, y1 = base + height;
   const add = (a, b, bottom, top) => {
     if (b - a < 0.012 || top - bottom < 0.012) return;
-    const geometry = axis === 'x'
-      ? new THREE.BoxGeometry(b - a, top - bottom, WALL_THICKNESS)
-      : new THREE.BoxGeometry(WALL_THICKNESS, top - bottom, b - a);
+    const geometry = axis === 'x' ? new THREE.BoxGeometry(b - a, top - bottom, thickness) : new THREE.BoxGeometry(thickness, top - bottom, b - a);
     const mesh = new THREE.Mesh(geometry, materials.wall);
     mesh.position.set(axis === 'x' ? (a + b) / 2 : fixed, (bottom + top) / 2, axis === 'x' ? fixed : (a + b) / 2);
     mesh.castShadow = true; mesh.receiveShadow = true;
@@ -246,376 +189,456 @@ function buildWallGeometry(parent, spec, base, height, materials, name) {
     const a = clamp(opening.center - opening.width / 2, start, end);
     const b = clamp(opening.center + opening.width / 2, start, end);
     add(cursor, a, y0, y1);
-    const oy0 = base + (opening.sill || 0);
-    const oy1 = Math.min(y1, oy0 + opening.height);
-    if (oy0 > y0 + 0.01) add(a, b, y0, oy0);
-    if (oy1 < y1 - 0.01) add(a, b, oy1, y1);
-    if (opening.type === 'window') {
-      addWindowUnit(parent, { axis, fixed, a, b, y0: oy0, y1: oy1, frames: materials.frames, glass: materials.glass });
-    } else {
+    const openingBottom = base + (opening.sill || 0);
+    const openingTop = Math.min(y1, openingBottom + opening.height);
+    if (openingBottom > y0 + 0.01) add(a, b, y0, openingBottom);
+    if (openingTop < y1 - 0.01) add(a, b, openingTop, y1);
+    if (opening.type === 'window') addWindowUnit(parent, { axis, fixed, a, b, y0: openingBottom, y1: openingTop, thickness, frames: materials.frames, glass: shared.glass });
+    else {
       const trim = 0.065;
       const addTrim = (ta, tb, ty0, ty1) => {
-        const t = WALL_THICKNESS + 0.05;
+        const t = thickness + 0.05;
         const geometry = axis === 'x' ? new THREE.BoxGeometry(tb - ta, ty1 - ty0, t) : new THREE.BoxGeometry(t, ty1 - ty0, tb - ta);
         const mesh = new THREE.Mesh(geometry, materials.timber);
         mesh.position.set(axis === 'x' ? (ta + tb) / 2 : fixed, (ty0 + ty1) / 2, axis === 'x' ? fixed : (ta + tb) / 2);
         mesh.castShadow = true;
         parent.add(mesh);
       };
-      addTrim(a - trim, a, oy0, oy1 + trim);
-      addTrim(b, b + trim, oy0, oy1 + trim);
-      addTrim(a - trim, b + trim, oy1, oy1 + trim);
+      addTrim(a - trim, a, openingBottom, openingTop + trim);
+      addTrim(b, b + trim, openingBottom, openingTop + trim);
+      addTrim(a - trim, b + trim, openingTop, openingTop + trim);
     }
     cursor = b;
   }
   add(cursor, end, y0, y1);
-  if (materials.skirting) add(start, end, y0, y0 + 0.07);
+  add(start, end, y0, y0 + 0.07);
 }
 
-function buildStairs(parent, house, floor, { guard = true } = {}) {
-  const s = stairLayout(house);
-  const base = floorTop(house, floor);
-  const group = new THREE.Group();
-  group.name = 'Stair_' + floor;
-  const treadMat = new THREE.MeshStandardMaterial({ color: '#b88b5d', roughness: 0.7 });
-  const riserMat = new THREE.MeshStandardMaterial({ color: '#efece4', roughness: 0.9 });
-  const railMat = darkMetal();
-  const railGlass = new THREE.MeshStandardMaterial({ color: '#cfe1e6', roughness: 0.1, transparent: true, opacity: 0.2, depthWrite: false, side: THREE.DoubleSide });
-  const railWood = new THREE.MeshStandardMaterial({ color: '#a97c52', roughness: 0.65 });
-  const inset = 0.05;
-  const width = s.width - inset * 2;
-  const centerX = (s.x0 + s.x1) / 2;
-  for (let i = 0; i < s.steps; i++) {
-    const top = base + (i + 1) * s.rise;
-    const zCenter = s.zBottom - (i + 0.5) * s.run;
-    addBox(group, treadMat, width, 0.055, s.run + 0.025, centerX, top - 0.0275, zCenter);
-    addBox(group, riserMat, width - 0.02, Math.max(0.02, s.rise - 0.055), 0.028, centerX, top - s.rise / 2 - 0.014, s.zBottom - (i + 1) * s.run + 0.015, { cast: false });
+function addSlabPieces(parent, floor, finishMat, hole, options = {}) {
+  const rect = floorBounds(floor);
+  const pieces = subtractRect(rect, hole);
+  for (const piece of pieces) {
+    const width = piece.maxX - piece.minX, depth = piece.maxZ - piece.minZ;
+    if (width < 0.02 || depth < 0.02) continue;
+    const cx = (piece.minX + piece.maxX) / 2, cz = (piece.minZ + piece.maxZ) / 2;
+    const thickness = floor.slabThickness;
+    const finishThickness = Math.min(0.03, thickness * 0.2);
+    addBox(parent, finishMat, width, finishThickness, depth, cx, floor.elevation - finishThickness / 2, cz, { name: 'FloorFinish_' + floor.level, cast: false });
+    addBox(parent, shared.plaster, width, thickness - finishThickness, depth, cx, floor.elevation - finishThickness - (thickness - finishThickness) / 2, cz, { name: 'Slab_' + floor.level });
   }
-  const length = Math.hypot(s.totalRun, s.pitch);
-  const angle = Math.atan2(s.pitch, s.totalRun);
-  const railX = s.x1 - 0.035;
-  for (let step = 0; step < s.steps; step += 4) {
-    const top = base + (step + 0.5) * s.rise;
-    const z = s.zBottom - (step + 0.5) * s.run;
-    const post = new THREE.Mesh(new THREE.BoxGeometry(0.04, 1.0, 0.04), railMat);
+}
+
+function addCeiling(parent, floor, stairsByPair) {
+  if (!floor.ceiling.enabled) return;
+  const outgoing = stairsByPair[floor.level];
+  const hole = outgoing ? stairFootprint(outgoing) : null;
+  const rect = floorBounds(floor);
+  const y = floor.elevation + floor.wallHeight;
+  const thickness = floor.ceiling.thickness;
+  const mat = ceilingMaterial(floor.ceiling.color);
+  const pieces = subtractRect(rect, hole);
+  for (const piece of pieces) {
+    const width = piece.maxX - piece.minX, depth = piece.maxZ - piece.minZ;
+    if (width < 0.02 || depth < 0.02) continue;
+    addBox(parent, mat, width, thickness, depth, (piece.minX + piece.maxX) / 2, y - thickness / 2, (piece.minZ + piece.maxZ) / 2, { name: 'Ceiling_' + floor.level, cast: false });
+  }
+}
+
+function addBalcony(parent, floor) {
+  const depth = 1.25;
+  const width = Math.min(4.5, floor.width * 0.38);
+  const baseY = floor.elevation - 0.04;
+  const group = new THREE.Group();
+  group.name = 'Balcony_' + floor.level;
+  addBox(group, shared.plaster, width, 0.14, depth, 0, baseY - 0.07, floor.depth / 2 + depth / 2, { name: 'BalconySlab' });
+  addBox(group, shared.deck, width - 0.06, 0.025, depth - 0.06, 0, baseY + 0.018, floor.depth / 2 + depth / 2, { cast: false });
+  const railH = 0.98;
+  addBox(group, shared.railGlass, width, 0.72, 0.02, 0, baseY + 0.42, floor.depth / 2 + depth - 0.01, { cast: false });
+  addBox(group, shared.railGlass, 0.02, 0.72, depth - 0.08, -width / 2 + 0.01, baseY + 0.42, floor.depth / 2 + depth / 2, { cast: false });
+  addBox(group, shared.railGlass, 0.02, 0.72, depth - 0.08, width / 2 - 0.01, baseY + 0.42, floor.depth / 2 + depth / 2, { cast: false });
+  addBox(group, shared.timber, width + 0.06, 0.055, 0.07, 0, baseY + railH, floor.depth / 2 + depth - 0.01);
+  addBox(group, shared.timber, 0.07, 0.055, depth, -width / 2, baseY + railH, floor.depth / 2 + depth / 2);
+  addBox(group, shared.timber, 0.07, 0.055, depth, width / 2, baseY + railH, floor.depth / 2 + depth / 2);
+  parent.add(group);
+}
+
+function addStairs(parent, floors, pairIndex, showUpperGuard) {
+  const stair = stairLayoutForPair(floors, pairIndex);
+  if (!stair || !stair.valid) return null;
+  const lower = floors[pairIndex];
+  const upper = floors[pairIndex + 1];
+  const base = lower.elevation;
+  const group = new THREE.Group();
+  group.name = 'Stair_' + pairIndex;
+  const width = stair.width - 0.1;
+  const centerX = (stair.x0 + stair.x1) / 2;
+  for (let i = 0; i < stair.steps; i++) {
+    const top = base + (i + 1) * stair.rise;
+    const zCenter = stair.direction === 'back'
+      ? stair.zBottom - (i + 0.5) * stair.run
+      : stair.zTop + (i + 0.5) * stair.run;
+    addBox(group, shared.tread, width, 0.055, stair.run + 0.025, centerX, top - 0.0275, zCenter);
+    const riserZ = stair.direction === 'back' ? stair.zBottom - (i + 1) * stair.run + 0.015 : stair.zTop + i * stair.run + 0.005;
+    addBox(group, shared.riser, width - 0.02, Math.max(0.02, stair.rise - 0.055), 0.028, centerX, top - stair.rise / 2 - 0.014, riserZ, { cast: false });
+  }
+  const length = Math.hypot(stair.totalRun, stair.pitch);
+  const angle = Math.atan2(stair.pitch, stair.totalRun);
+  const railX = stair.x1 - 0.035;
+  for (let step = 0; step < stair.steps; step += 4) {
+    const top = base + (step + 0.5) * stair.rise;
+    const z = stair.direction === 'back' ? stair.zBottom - (step + 0.5) * stair.run : stair.zTop + (step + 0.5) * stair.run;
+    const post = new THREE.Mesh(new THREE.BoxGeometry(0.04, 1.0, 0.04), shared.darkMetal);
     post.position.set(railX, top + 0.5, z);
     post.castShadow = true;
     group.add(post);
   }
-  const handrail = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.055, length), railWood);
-  handrail.position.set(railX, base + s.pitch / 2 + 0.98, (s.zBottom + s.zTop) / 2);
-  handrail.rotation.x = angle;
+  const handrail = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.055, length), shared.timber);
+  handrail.position.set(railX, base + stair.pitch / 2 + 0.98, (stair.zBottom + stair.zTop) / 2);
+  handrail.rotation.x = stair.direction === 'back' ? angle : -angle;
   handrail.castShadow = true;
   group.add(handrail);
-  const balustrade = new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.78, length - 0.3), railGlass);
-  balustrade.position.set(railX, base + s.pitch / 2 + 0.5, (s.zBottom + s.zTop) / 2);
-  balustrade.rotation.x = angle;
+  const balustrade = new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.78, length - 0.3), shared.railGlass);
+  balustrade.position.set(railX, base + stair.pitch / 2 + 0.5, (stair.zBottom + stair.zTop) / 2);
+  balustrade.rotation.x = stair.direction === 'back' ? angle : -angle;
   balustrade.castShadow = false;
   group.add(balustrade);
   parent.add(group);
-  if (guard && floor + 1 < house.floors) {
-    const topY = floorTop(house, floor + 1);
-    const guardGroup = new THREE.Group();
-    guardGroup.name = 'StairGuard_' + floor;
+
+  // top landing physical finish on the upper storey
+  const landing = stairLandingRect(stair);
+  if (showUpperGuard) {
+    addBox(parent, shared.deck, landing.maxX - landing.minX, 0.018, landing.maxZ - landing.minZ, (landing.minX + landing.maxX) / 2, upper.elevation + 0.01, (landing.minZ + landing.maxZ) / 2, { name: 'StairLanding_' + pairIndex, cast: false });
+    const guard = new THREE.Group();
+    guard.name = 'StairGuard_' + pairIndex;
+    const topY = upper.elevation;
     const railH = 0.98;
     const addGuard = (x0, x1, z0, z1) => {
       const w = x1 - x0, d = z1 - z0;
-      const glass = new THREE.Mesh(new THREE.BoxGeometry(Math.max(0.016, w - 0.02), 0.74, Math.max(0.016, d - 0.02)), railGlass);
-      glass.position.set((x0 + x1) / 2, topY + 0.45, (z0 + z1) / 2);
-      glass.castShadow = false;
-      guardGroup.add(glass);
-      const top = new THREE.Mesh(new THREE.BoxGeometry(Math.max(0.045, w), 0.05, Math.max(0.045, d)), railWood);
-      top.position.set((x0 + x1) / 2, topY + railH - 0.025, (z0 + z1) / 2);
-      top.castShadow = true;
-      guardGroup.add(top);
+      addBox(guard, shared.railGlass, Math.max(0.018, w - 0.02), 0.72, Math.max(0.018, d - 0.02), (x0 + x1) / 2, topY + 0.44, (z0 + z1) / 2, { cast: false });
+      addBox(guard, shared.timber, Math.max(0.05, w), 0.05, Math.max(0.05, d), (x0 + x1) / 2, topY + railH - 0.025, (z0 + z1) / 2);
     };
-    addGuard(s.x1 - 0.03, s.x1 + 0.03, s.zTop, s.zBottom);
-    addGuard(s.x0, s.x1, s.zBottom - 0.03, s.zBottom + 0.03);
-    for (const z of [s.zTop + 0.04, s.zBottom - 0.04]) {
-      const post = new THREE.Mesh(new THREE.BoxGeometry(0.045, railH, 0.045), railMat);
-      post.position.set(s.x1, topY + railH / 2, z);
+    addGuard(stair.x1 - 0.03, stair.x1 + 0.03, stair.zTop, stair.zBottom);
+    if (pairIndex % 2 === 1) addGuard(stair.x0 - 0.03, stair.x0 + 0.03, stair.zTop, stair.zBottom);
+    const zGuard = stairGuardZ(stair);
+    addGuard(stair.x0, stair.x1, zGuard - 0.03, zGuard + 0.03);
+    for (const z of [stair.zTop + 0.05, stair.zBottom - 0.05]) {
+      const post = new THREE.Mesh(new THREE.BoxGeometry(0.045, railH, 0.045), shared.darkMetal);
+      post.position.set(stair.x1, topY + railH / 2, z);
       post.castShadow = true;
-      guardGroup.add(post);
+      guard.add(post);
     }
-    parent.add(guardGroup);
+    parent.add(guard);
   }
-  return group;
+  return stair;
 }
 
-function buildRoof(parent, house) {
+function hipRoof(parent, floor, roof, roofMat, baseY) {
+  const metrics = roofMetrics(floor, roof);
+  const A = metrics.projectedWidth / 2, B = metrics.projectedDepth / 2;
+  const eaveY = baseY + 0.12;
+  const ridgeY = baseY + 0.12 + metrics.rise;
+  const alongX = floor.width >= floor.depth;
+  const ridgeHalf = alongX ? Math.max(0, (metrics.projectedWidth - metrics.projectedDepth) / 2) : Math.max(0, (metrics.projectedDepth - metrics.projectedWidth) / 2);
+  const vertices = [];
+  const uvs = [];
+  const ridgeA = alongX ? { x: -ridgeHalf, z: 0 } : { x: 0, z: -ridgeHalf };
+  const ridgeB = alongX ? { x: ridgeHalf, z: 0 } : { x: 0, z: ridgeHalf };
+  const corner = (sx, sz) => ({ x: sx * A, z: sz * B });
+  const quad = (p0, p1, p2, p3) => {
+    vertices.push(p0.x, p0.y, p0.z, p1.x, p1.y, p1.z, p2.x, p2.y, p2.z, p0.x, p0.y, p0.z, p2.x, p2.y, p2.z, p3.x, p3.y, p3.z);
+    uvs.push(0, 0, 1, 0, 1, 1, 0, 0, 1, 1, 0, 1);
+  };
+  const y = (point) => point.y;
+  const eave = (sx, sz) => ({ ...corner(sx, sz), y: eaveY });
+  const ridgePoint = (point) => ({ x: point.x, z: point.z, y: ridgeY });
+  const front = quad(eave(-1, 1), eave(1, 1), ridgePoint(ridgeB), ridgePoint(ridgeA));
+  const back = quad(eave(1, -1), eave(-1, -1), ridgePoint(ridgeA), ridgePoint(ridgeB));
+  if (alongX) {
+    const left = [{ ...eave(-1, -1), y: eaveY }, { ...eave(-1, 1), y: eaveY }, ridgePoint(ridgeA)];
+    const right = [{ ...eave(1, 1), y: eaveY }, { ...eave(1, -1), y: eaveY }, ridgePoint(ridgeB)];
+    for (const triangle of [left, right]) {
+      vertices.push(triangle[0].x, triangle[0].y, triangle[0].z, triangle[1].x, triangle[1].y, triangle[1].z, triangle[2].x, triangle[2].y, triangle[2].z);
+      uvs.push(0, 0, 1, 0, 0.5, 1);
+    }
+  } else {
+    const low = quad(eave(-1, -1), eave(-1, 1), ridgePoint(ridgeA), ridgePoint(ridgeB));
+    const high = quad(eave(1, 1), eave(1, -1), ridgePoint(ridgeB), ridgePoint(ridgeA));
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3));
+  geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  geometry.computeVertexNormals();
+  const mesh = new THREE.Mesh(geometry, roofMat);
+  mesh.castShadow = true; mesh.receiveShadow = true; mesh.name = 'RoofSurface';
+  parent.add(mesh);
+  const ridgeLength = alongX ? Math.max(0.1, 2 * ridgeHalf) : Math.max(0.1, 2 * ridgeHalf);
+  const ridge = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.085, ridgeLength + 0.3, 12), shared.ridge);
+  ridge.rotation.z = alongX ? Math.PI / 2 : 0;
+  ridge.rotation.x = alongX ? 0 : Math.PI / 2;
+  ridge.position.set(alongX ? 0 : 0, ridgeY + 0.05, 0);
+  ridge.castShadow = true; ridge.name = 'RoofRidge';
+  parent.add(ridge);
+  for (const sz of [-1, 1]) addBox(parent, shared.edge, A * 2, 0.14, 0.09, 0, eaveY - 0.06, sz * B, { name: 'Fascia' });
+  for (const sx of [-1, 1]) addBox(parent, shared.edge, 0.09, 0.14, B * 2, sx * A, eaveY - 0.06, 0, { name: 'Fascia' });
+}
+
+function gableRoof(parent, floor, roof, roofMat, baseY) {
+  const metrics = roofMetrics(floor, roof);
+  const rise = metrics.rise;
+  const halfSpan = metrics.projectedDepth / 2;
+  const slopeLength = Math.hypot(halfSpan, rise);
+  const angle = Math.atan2(rise, halfSpan);
+  const eaveY = baseY + 0.12;
+  const ridgeY = eaveY + rise;
+  const roofWidth = metrics.projectedWidth;
+  const front = addBox(parent, roofMat, roofWidth, 0.13, slopeLength, 0, ridgeY - rise / 2, halfSpan / 2);
+  front.rotation.x = angle; front.name = 'RoofSlope';
+  const back = addBox(parent, roofMat, roofWidth, 0.13, slopeLength, 0, ridgeY - rise / 2, -halfSpan / 2);
+  back.rotation.x = -angle; back.name = 'RoofSlope';
+  for (const sign of [-1, 1]) addBox(parent, shared.edge, roofWidth, 0.14, 0.09, 0, eaveY - 0.06, sign * halfSpan, { name: 'Fascia' });
+  const ridge = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.085, roofWidth + 0.06, 12), shared.ridge);
+  ridge.rotation.z = Math.PI / 2;
+  ridge.position.set(0, ridgeY + 0.05, 0);
+  ridge.castShadow = true; ridge.name = 'RoofRidge';
+  parent.add(ridge);
+  const shape = new THREE.Shape();
+  const D = floor.depth;
+  shape.moveTo(-D / 2, 0);
+  shape.lineTo(D / 2, 0);
+  shape.lineTo(0, rise);
+  shape.closePath();
+  const geometry = new THREE.ShapeGeometry(shape);
+  const mat = new THREE.MeshStandardMaterial({ color: '#f1ede3', roughness: 0.9, side: THREE.DoubleSide });
+  for (const sign of [-1, 1]) {
+    const mesh = new THREE.Mesh(geometry, mat);
+    mesh.rotation.y = Math.PI / 2;
+    mesh.position.set(sign * (floor.width / 2 - floor.wallThickness / 2), baseY + 0.02, 0);
+    mesh.castShadow = true; mesh.receiveShadow = true; mesh.name = 'Gable';
+    parent.add(mesh);
+  }
+}
+
+function flatRoof(parent, floor, roof, roofMat, baseY) {
+  const t = 0.16, parapetH = 0.9;
+  const finish = cachedMaterial('terrace:' + roof.color, () => new THREE.MeshStandardMaterial({ map: floorTexture('tile', roof.color, floor.width / 0.9, floor.depth / 0.9), roughness: 0.6 }));
+  addBox(parent, finish, floor.width, 0.035, floor.depth, 0, baseY + 0.14, 0, { name: 'TerraceFinish', cast: false });
+  addBox(parent, wallMaterial('#efece4'), floor.width, parapetH, t, 0, baseY + parapetH / 2, -floor.depth / 2 + t / 2, { name: 'Parapet' });
+  addBox(parent, wallMaterial('#efece4'), floor.width, parapetH, t, 0, baseY + parapetH / 2, floor.depth / 2 - t / 2, { name: 'Parapet' });
+  addBox(parent, wallMaterial('#efece4'), t, parapetH, floor.depth, -floor.width / 2 + t / 2, baseY + parapetH / 2, 0, { name: 'Parapet' });
+  addBox(parent, wallMaterial('#efece4'), t, parapetH, floor.depth, floor.width / 2 - t / 2, baseY + parapetH / 2, 0, { name: 'Parapet' });
+}
+
+function buildRoof(parent, floors, building) {
+  const top = floors.at(-1);
+  const roof = building.roof;
+  if (!top) return;
+  const baseY = roofBaseElevation(floors);
+  const metrics = roofMetrics(top, roof);
+  const roofMat = cachedMaterial('roof:' + roof.style + ':' + roof.color, () => new THREE.MeshStandardMaterial({
+    map: roofTexture(roof.color, 3, 3),
+    roughness: 0.78, side: THREE.DoubleSide,
+  }));
   const group = new THREE.Group();
   group.name = 'Roof';
-  const baseY = ceilingBase(house, house.floors - 1) + SLAB_THICKNESS;
-  const W = house.width, D = house.depth;
-  if (house.roofStyle === 'flat') {
-    const parapetH = 0.88, t = 0.16;
-    const finish = new THREE.MeshStandardMaterial({ map: floorTexture('tile', '#cfc6b4', W / 0.9, D / 0.9), roughness: 0.6 });
-    addBox(group, finish, W - t * 2, 0.035, D - t * 2, 0, baseY + 0.0175, 0, { name: 'TerraceFinish', cast: false });
-    addBox(group, wallMaterial(), W, parapetH, t, 0, baseY + parapetH / 2, -D / 2 + t / 2, { name: 'Parapet' });
-    addBox(group, wallMaterial(), W, parapetH, t, 0, baseY + parapetH / 2, D / 2 - t / 2, { name: 'Parapet' });
-    addBox(group, wallMaterial(), t, parapetH, D - t * 2, -W / 2 + t / 2, baseY + parapetH / 2, 0, { name: 'Parapet' });
-    addBox(group, wallMaterial(), t, parapetH, D - t * 2, W / 2 - t / 2, baseY + parapetH / 2, 0, { name: 'Parapet' });
-    const coping = copingMaterial();
-    addBox(group, coping, W + 0.08, 0.06, t + 0.08, 0, baseY + parapetH + 0.03, -D / 2 + t / 2, { name: 'ParapetCoping' });
-    addBox(group, coping, W + 0.08, 0.06, t + 0.08, 0, baseY + parapetH + 0.03, D / 2 - t / 2, { name: 'ParapetCoping' });
-    addBox(group, coping, t + 0.08, 0.06, D - t * 2, -W / 2 + t / 2, baseY + parapetH + 0.03, 0, { name: 'ParapetCoping' });
-    addBox(group, coping, t + 0.08, 0.06, D - t * 2, W / 2 - t / 2, baseY + parapetH + 0.03, 0, { name: 'ParapetCoping' });
+  if (roof.style === 'hip') hipRoof(group, top, roof, roofMat, baseY);
+  else if (roof.style === 'flat') flatRoof(group, top, roof, roofMat, baseY);
+  else gableRoof(group, top, roof, roofMat, baseY);
+  // rainwater gutters and downpipes
+  const gutter = roof.gutter;
+  const eaveY = baseY + 0.04;
+  const A = metrics.projectedWidth / 2, B = metrics.projectedDepth / 2;
+  if (roof.style !== 'flat') {
+    addBox(group, shared.gutter, A * 2, 0.08, 0.1, 0, eaveY, B + 0.02, { name: 'Gutter' });
+    addBox(group, shared.gutter, A * 2, 0.08, 0.1, 0, eaveY, -B - 0.02, { name: 'Gutter' });
   } else {
-    const rise = gableRise(house);
-    const overhang = 0.5;
-    const halfSpan = D / 2 + overhang;
-    const riseOver = rise * halfSpan / (D / 2);
-    const slopeLength = Math.hypot(halfSpan, riseOver);
-    const angle = Math.atan2(riseOver, halfSpan);
-    const ridgeY = baseY + 0.12 + rise;
-    const tile = new THREE.MeshStandardMaterial({ map: roofTexture((W + 1) / 1.1, slopeLength / 1.1), roughness: 0.78 });
-    const edge = new THREE.MeshStandardMaterial({ color: '#e9e4d8', roughness: 0.8 });
-    const roofW = W + 1.0;
-    const front = addBox(group, tile, roofW, 0.13, slopeLength, 0, ridgeY - riseOver / 2, halfSpan / 2);
-    front.rotation.x = angle; front.name = 'RoofSlope';
-    const back = addBox(group, tile, roofW, 0.13, slopeLength, 0, ridgeY - riseOver / 2, -halfSpan / 2);
-    back.rotation.x = -angle; back.name = 'RoofSlope';
-    const eaveY = ridgeY - riseOver;
-    for (const sign of [-1, 1]) addBox(group, edge, roofW, 0.14, 0.09, 0, eaveY - 0.06, sign * halfSpan, { name: 'Fascia' });
-    const ridge = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.085, roofW + 0.06, 12), new THREE.MeshStandardMaterial({ color: '#9c4f36', roughness: 0.7 }));
-    ridge.rotation.z = Math.PI / 2;
-    ridge.position.set(0, ridgeY + 0.05, 0);
-    ridge.castShadow = true; ridge.name = 'RoofRidge';
-    group.add(ridge);
-    const shape = new THREE.Shape();
-    shape.moveTo(-D / 2, 0); shape.lineTo(D / 2, 0); shape.lineTo(0, rise); shape.closePath();
-    const gableGeometry = new THREE.ShapeGeometry(shape);
-    const gableMat = new THREE.MeshStandardMaterial({ color: '#f1ede3', roughness: 0.9, side: THREE.DoubleSide });
-    for (const sign of [-1, 1]) {
-      const mesh = new THREE.Mesh(gableGeometry, gableMat);
-      mesh.rotation.y = Math.PI / 2;
-      mesh.position.set(sign * (W / 2 - WALL_THICKNESS / 2), baseY, 0);
-      mesh.castShadow = true; mesh.receiveShadow = true;
-      mesh.name = 'Gable';
-      group.add(mesh);
-    }
+    for (const sz of [-1, 1]) addBox(group, shared.gutter, floor_width(top) + 0.16, 0.08, 0.1, 0, eaveY, sz * (top.depth / 2 + 0.03), { name: 'Gutter' });
+  }
+  const pipeCount = clamp(Math.round(gutter.downpipes), 0, 8);
+  const pipePositions = [
+    [-A + 0.12, B], [A - 0.12, B], [-A + 0.12, -B], [A - 0.12, -B],
+    [-A / 2, B], [A / 2, B], [-A / 2, -B], [A / 2, -B],
+  ];
+  const topY = eaveY;
+  const bottomY = floors[0].elevation + 0.02;
+  for (let i = 0; i < pipeCount; i++) {
+    const [x, z] = pipePositions[i];
+    const pipe = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, Math.max(0.2, topY - bottomY), 8), shared.gutter);
+    pipe.position.set(x, (topY + bottomY) / 2, z);
+    pipe.castShadow = true; pipe.name = 'Downpipe';
+    group.add(pipe);
   }
   parent.add(group);
-  return group;
 }
 
-function buildTree(x, z, scale, phase) {
-  const tree = new THREE.Group();
-  tree.name = 'Tree';
-  tree.position.set(x, -0.232, z);
-  const sway = new THREE.Group();
-  tree.add(sway);
-  const trunkMat = new THREE.MeshStandardMaterial({ color: '#8a6a48', roughness: 0.95 });
-  const leafMats = [
-    new THREE.MeshStandardMaterial({ color: '#63805a', roughness: 0.9, flatShading: true }),
-    new THREE.MeshStandardMaterial({ color: '#738f61', roughness: 0.9, flatShading: true }),
-    new THREE.MeshStandardMaterial({ color: '#557353', roughness: 0.9, flatShading: true }),
-  ];
-  const trunkHeight = 2.5 * scale;
-  const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.11 * scale, 0.19 * scale, trunkHeight, 9), trunkMat);
-  trunk.position.y = trunkHeight / 2;
-  trunk.castShadow = true; trunk.receiveShadow = true;
-  sway.add(trunk);
-  const blobs = [
-    [0, trunkHeight + 0.55 * scale, 0, 1.05 * scale],
-    [0.62 * scale, trunkHeight + 0.25 * scale, 0.25 * scale, 0.72 * scale],
-    [-0.55 * scale, trunkHeight + 0.4 * scale, -0.28 * scale, 0.78 * scale],
-    [0.08 * scale, trunkHeight + 1.2 * scale, -0.1 * scale, 0.68 * scale],
-  ];
-  blobs.forEach(([bx, by, bz, radius], index) => {
-    const blob = new THREE.Mesh(new THREE.IcosahedronGeometry(radius, 1), leafMats[index % leafMats.length]);
-    blob.position.set(bx, by, bz);
-    blob.castShadow = true; blob.receiveShadow = true;
-    sway.add(blob);
-  });
-  tree.userData.tree = { sway, height: 3.6 * scale, phase, flexibility: 0.9 };
-  return tree;
+function floor_width(floor) { return floor.width; }
+
+function addFoundation(parent, site, floors, building) {
+  const floor0 = floors[0];
+  if (!floor0) return;
+  const foundation = building.foundation;
+  const top = floor0.elevation - floor0.slabThickness;
+  const bottom = Math.min(site.groundElevation - 0.15, top - foundation.slabThickness);
+  const group = new THREE.Group();
+  group.name = 'Foundation';
+  addBox(group, shared.concrete, floor0.width + 0.5, top - bottom, floor0.depth + 0.5, 0, (top + bottom) / 2, 0, { name: 'FoundationSlab' });
+  const columns = structuralLayout(floor0).columns;
+  const footingTop = top;
+  const footingBottom = Math.min(site.groundElevation - 0.2, top - foundation.footingDepth);
+  for (const column of columns) {
+    addBox(group, shared.footing, foundation.footingWidth, Math.max(0.2, footingTop - footingBottom), foundation.footingWidth, column.x, (footingTop + footingBottom) / 2, column.z, { name: 'Footing' });
+  }
+  parent.add(group);
 }
 
-function buildExterior(parent, house, { balcony }) {
+function addStructure(parent, floor, structureConfig = {}) {
+  const layout = structuralLayout(floor);
+  const size = Number(structureConfig.columnSize) || 0.3;
+  const group = new THREE.Group();
+  group.name = 'Structure_' + floor.level;
+  for (const column of layout.columns) {
+    addBox(group, shared.concrete, size, floor.wallHeight, size, column.x, floor.elevation + floor.wallHeight / 2, column.z, { name: 'Column_' + floor.level });
+  }
+  const beamDepth = Number(structureConfig.beamDepth) || 0.34;
+  const y = floor.elevation + floor.wallHeight - beamDepth / 2;
+  const W = floor.width, D = floor.depth;
+  addBox(group, shared.concrete, W, beamDepth, 0.2, 0, y, -D / 2 + 0.25, { name: 'Beam_' + floor.level });
+  addBox(group, shared.concrete, W, beamDepth, 0.2, 0, y, D / 2 - 0.25, { name: 'Beam_' + floor.level });
+  addBox(group, shared.concrete, 0.2, beamDepth, D, -W / 2 + 0.25, y, 0, { name: 'Beam_' + floor.level });
+  addBox(group, shared.concrete, 0.2, beamDepth, D, W / 2 - 0.25, y, 0, { name: 'Beam_' + floor.level });
+  parent.add(group);
+}
+
+function addExterior(parent, site, floors) {
+  const floor0 = floors[0];
+  if (!floor0) return;
   const group = new THREE.Group();
   group.name = 'Exterior';
-  const deck = deckRect(house);
-  const D = house.depth, W = house.width;
-  const deckMat = new THREE.MeshStandardMaterial({ map: floorTexture('wood', '#c49a6c', deck.width / 2.0, 1.5), roughness: 0.75 });
-  addBox(group, deckMat, deck.width, 0.28, 1.65, deck.centerX, -0.10, D / 2 + 0.825, { name: 'Deck' });
-  const stepMat = new THREE.MeshStandardMaterial({ color: '#cfc6b6', roughness: 0.85 });
-  addBox(group, stepMat, Math.min(2.6, deck.width * 0.6), 0.2, 0.38, 0, -0.13, D / 2 + 1.84, { name: 'Step' });
-  addBox(group, stepMat, Math.min(2.9, deck.width * 0.68), 0.16, 0.38, 0, -0.155, D / 2 + 2.2, { name: 'Step' });
-  const stone = new THREE.MeshStandardMaterial({ color: '#d4cfc2', roughness: 0.95 });
+  const deck = deckRect(floor0);
+  addBox(group, shared.deck, deck.width, 0.28, 1.65, deck.centerX, floor0.elevation - 0.16, floor0.depth / 2 + 0.825, { name: 'Deck' });
+  const stepMat = cachedMaterial('step', () => new THREE.MeshStandardMaterial({ color: '#cfc6b6', roughness: 0.85 }));
+  addBox(group, stepMat, Math.min(2.6, deck.width * 0.6), 0.2, 0.38, 0, floor0.elevation - 0.2, floor0.depth / 2 + 1.84, { name: 'Step' });
+  addBox(group, stepMat, Math.min(2.9, deck.width * 0.68), 0.16, 0.38, 0, floor0.elevation - 0.28, floor0.depth / 2 + 2.2, { name: 'Step' });
   for (let i = 0; i < 3; i++) {
-    const slab = addBox(group, stone, 1.15 - i * 0.06, 0.05, 0.52, -i * 0.08, -0.225, D / 2 + 2.95 + i * 0.72, { name: 'PathStone' });
-    slab.castShadow = false;
+    addBox(group, shared.stone, 1.15 - i * 0.06, 0.05, 0.52, -i * 0.08, siteGroundTop(site) + 0.005, floor0.depth / 2 + 2.95 + i * 0.72, { name: 'PathStone', cast: false });
   }
-  const planterMat = new THREE.MeshStandardMaterial({ color: '#ded8cb', roughness: 0.9 });
-  const bushMat = new THREE.MeshStandardMaterial({ color: '#7b916c', roughness: 0.95, flatShading: true });
   for (const sign of [-1, 1]) {
     const px = deck.centerX + sign * (deck.width / 2 + 0.5);
-    addBox(group, planterMat, 1.35, 0.34, 0.46, px, -0.06, D / 2 + 1.1, { name: 'Planter' });
+    addBox(group, shared.planter, 1.35, 0.34, 0.46, px, siteGroundTop(site) + 0.1, floor0.depth / 2 + 1.1, { name: 'Planter' });
     for (let i = 0; i < 3; i++) {
-      const bush = new THREE.Mesh(new THREE.IcosahedronGeometry(0.22, 1), bushMat);
-      bush.position.set(px - 0.4 + i * 0.4, 0.2, D / 2 + 1.1 + (i % 2) * 0.04);
+      const bush = new THREE.Mesh(new THREE.IcosahedronGeometry(0.22, 1), shared.bush);
+      bush.position.set(px - 0.4 + i * 0.4, siteGroundTop(site) + 0.3, floor0.depth / 2 + 1.1 + (i % 2) * 0.04);
       bush.castShadow = true; bush.receiveShadow = true;
       group.add(bush);
     }
   }
-  const canopyMat = new THREE.MeshStandardMaterial({ color: '#efeae0', roughness: 0.85 });
-  const postMat = timberMaterial();
-  const canopyY = Math.min(2.45, FLOOR_BASE + house.height - 0.15);
-  addBox(group, canopyMat, 2.7, 0.1, 1.3, 0, canopyY, D / 2 + 0.65, { name: 'PorchCanopy' });
-  for (const sign of [-1, 1]) addBox(group, postMat, 0.09, canopyY - 0.04, 0.09, sign * 1.18, (canopyY + 0.04) / 2, D / 2 + 1.16, { name: 'PorchPost' });
-  if (balcony && house.floors >= 2) {
-    const balconyY = floorTop(house, 1) - 0.04;
-    const balconyGroup = new THREE.Group();
-    balconyGroup.name = 'Balcony';
-    addBox(balconyGroup, structureMaterial(), 4.5, 0.14, 1.25, 0, balconyY - 0.07, D / 2 + 0.625);
-    addBox(balconyGroup, deckMat, 4.44, 0.025, 1.19, 0, balconyY + 0.018, D / 2 + 0.625, { cast: false });
-    const railGlass = new THREE.MeshStandardMaterial({ color: '#cfe1e6', roughness: 0.1, transparent: true, opacity: 0.22, depthWrite: false, side: THREE.DoubleSide });
-    const railWood = new THREE.MeshStandardMaterial({ color: '#a97c52', roughness: 0.65 });
-    const railH = 0.98;
-    addBox(balconyGroup, railGlass, 4.5, 0.72, 0.02, 0, balconyY + 0.42, D / 2 + 1.24, { cast: false });
-    addBox(balconyGroup, railGlass, 0.02, 0.72, 1.18, -2.24, balconyY + 0.42, D / 2 + 0.64, { cast: false });
-    addBox(balconyGroup, railGlass, 0.02, 0.72, 1.18, 2.24, balconyY + 0.42, D / 2 + 0.64, { cast: false });
-    addBox(balconyGroup, railWood, 4.56, 0.055, 0.07, 0, balconyY + railH, D / 2 + 1.24);
-    addBox(balconyGroup, railWood, 0.07, 0.055, 1.28, -2.24, balconyY + railH, D / 2 + 0.64);
-    addBox(balconyGroup, railWood, 0.07, 0.055, 1.28, 2.24, balconyY + railH, D / 2 + 0.64);
-    for (const sign of [-1, 1]) addBox(balconyGroup, darkMetal(), 0.055, railH, 0.055, sign * 2.24, balconyY + railH / 2, D / 2 + 1.24);
-    group.add(balconyGroup);
-  }
+  const canopyY = Math.min(2.5, floor0.elevation + floor0.wallHeight - 0.2);
+  addBox(group, wallMaterial('#efeae0'), 2.7, 0.1, 1.3, 0, canopyY, floor0.depth / 2 + 0.65, { name: 'PorchCanopy' });
+  for (const sign of [-1, 1]) addBox(group, shared.timber, 0.09, canopyY - 0.04, 0.09, sign * 1.18, (canopyY + 0.04) / 2, floor0.depth / 2 + 1.16, { name: 'PorchPost' });
   parent.add(group);
-  return group;
 }
 
-function computeStructure(house) {
-  const layout = planLayout(house);
-  const collidersByFloor = [];
-  const playerCollidersByFloor = [];
-  const stairs = stairLayout(house);
-  for (let f = 0; f < house.floors; f++) {
-    const floorWalls = wallCollidersForFloor(layout, f);
-    collidersByFloor.push([...floorWalls]);
-    playerCollidersByFloor.push([...floorWalls]);
-  }
-  for (let f = 0; f < house.floors - 1; f++) {
-    const s = stairs;
-    const footprint = { minX: s.x0, maxX: s.x1, minZ: s.zTop, maxZ: s.zBottom, stair: true };
-    collidersByFloor[f].push({ ...footprint });
-    // Glass balustrade on the open side of the staircase also stops the player
-    // from stepping through it sideways on the lower storey.
-    playerCollidersByFloor[f].push({ minX: s.x1 - 0.04, maxX: s.x1 + 0.06, minZ: s.zTop, maxZ: s.zBottom, stairGuard: true });
-    if (f + 1 < house.floors) {
-      collidersByFloor[f + 1].push({ ...footprint });
-      playerCollidersByFloor[f + 1].push({ minX: s.x1 - 0.04, maxX: s.x1 + 0.06, minZ: s.zTop, maxZ: s.zBottom, stairGuard: true });
-      playerCollidersByFloor[f + 1].push({ minX: s.x0, maxX: s.x1, minZ: s.zBottom - 0.04, maxZ: s.zBottom + 0.06, stairGuard: true });
-    }
-  }
-  return { layout, collidersByFloor, playerCollidersByFloor, stairs };
-}
-
-/**
- * Builds the complete multi-storey house: slabs, ceilings, full walls with
- * windows/doors, roof, staircase, balconies, deck, yard trees and colliders.
- */
 export function buildArchitecture(options = {}) {
-  const house = {
-    width: clamp(Number(options.width) || 12, 6, 24),
-    depth: clamp(Number(options.depth) || 10, 6, 24),
-    height: clamp(Number(options.height) || 2.8, 2.2, 4),
-    floors: clamp(Math.round(Number(options.floors) || 1), 1, 3),
-    roofStyle: options.roofStyle === 'flat' ? 'flat' : 'gable',
-  };
-  const cutaway = Boolean(options.cutaway);
-  const activeFloor = clamp(Math.round(Number(options.activeFloor) || 0), 0, house.floors - 1);
-  const finishes = Array.isArray(options.floorFinishes) ? options.floorFinishes : [];
-  const structure = computeStructure(house);
-  const { layout, collidersByFloor, playerCollidersByFloor, stairs } = structure;
+  const site = options.site || { width: 30, depth: 26, groundElevation: -0.24, soil: 'loam' };
+  const building = options.building || { roof: { style: 'gable', pitchDeg: 30, overhang: 0.55, color: '#ad5b3e', gutter: { downpipes: 0 } }, foundation: {}, structure: {} };
+  const floors = options.floors || [];
+  const activeFloor = clamp(Math.round(Number(options.activeFloor) || 0), 0, Math.max(0, floors.length - 1));
+  const section = ['none', 'floor', 'vertical'].includes(options.section) ? options.section : 'none';
+  const isolateFloor = Boolean(options.isolateFloor);
+  const showRoof = options.showRoof !== false;
+  const showCeilings = options.showCeilings !== false;
+  const showSlabs = options.showSlabs !== false;
+  const showWalls = options.showWalls !== false;
+  const showStructure = options.showStructure !== false;
   const group = new THREE.Group();
   group.name = 'House architecture';
-  const frames = frameMaterial();
-  const glass = glassMaterial();
-  const timber = timberMaterial();
-  const skirting = new THREE.MeshStandardMaterial({ color: '#ded7c9', roughness: 0.8 });
-  const visibleMax = cutaway ? Math.min(house.floors - 1, activeFloor) : house.floors - 1;
-  const treeList = [];
-
-  for (let f = 0; f <= visibleMax; f++) {
-    const base = floorTop(house, f);
-    const finish = finishes[f] || { material: FLOOR_FINISHES[0].id, color: FLOOR_FINISHES[0].color };
-    const finishMat = finishMaterial(finish, house.width, house.depth);
-    const hole = f >= 1 ? stairWell(house, f) : null;
-    const rect = { minX: -house.width / 2, maxX: house.width / 2, minZ: -house.depth / 2, maxZ: house.depth / 2 };
-    const pieces = subtractRect(rect, hole);
-    const slabGroup = new THREE.Group();
-    slabGroup.name = 'Floor_' + f;
-    for (const piece of pieces) {
-      const finishThickness = 0.03;
-      const thickness = f === 0 ? 0.36 : SLAB_THICKNESS;
-      const bodyHeight = thickness - finishThickness;
-      const width = piece.maxX - piece.minX, depth = piece.maxZ - piece.minZ;
-      const cx = (piece.minX + piece.maxX) / 2, cz = (piece.minZ + piece.maxZ) / 2;
-      const finishMesh = addBox(slabGroup, finishMat, width, finishThickness, depth, cx, base - finishThickness / 2, cz, { name: 'FloorFinish_' + f, cast: false });
-      finishMesh.userData.finish = finish.material;
-      addBox(slabGroup, structureMaterial(), width, bodyHeight, depth, cx, base - finishThickness - bodyHeight / 2, cz, { name: 'Slab_' + f });
+  const collidersByFloor = [];
+  const playerCollidersByFloor = [];
+  const stairsByPair = {};
+  for (let f = 0; f < floors.length; f++) {
+    collidersByFloor[f] = wallCollidersForFloor(floors[f]);
+    playerCollidersByFloor[f] = [...collidersByFloor[f]];
+  }
+  for (let f = 0; f < floors.length - 1; f++) {
+    const stair = stairLayoutForPair(floors, f);
+    stairsByPair[f] = stair;
+    if (!stair) continue;
+    const footprint = stairFootprint(stair);
+    collidersByFloor[f].push({ ...footprint, stair: true });
+    playerCollidersByFloor[f].push({ minX: stair.x1 - 0.04, maxX: stair.x1 + 0.06, minZ: stair.zTop, maxZ: stair.zBottom, stairGuard: true });
+    if (f + 1 < floors.length) {
+      collidersByFloor[f + 1].push({ ...footprint, stair: true });
+      playerCollidersByFloor[f + 1].push({ minX: stair.x1 - 0.04, maxX: stair.x1 + 0.06, minZ: stair.zTop, maxZ: stair.zBottom, stairGuard: true });
+      const guardZ = stairGuardZ(stair);
+      playerCollidersByFloor[f + 1].push({ minX: stair.x0, maxX: stair.x1, minZ: guardZ - 0.04, maxZ: guardZ + 0.06, stairGuard: true });
     }
-    group.add(slabGroup);
-    if (f === 0) addBox(group, structureMaterial(), house.width + 0.34, 0.2, house.depth + 0.34, 0, -0.19, 0, { name: 'Foundation', cast: false });
-
-    const wallGroup = new THREE.Group();
-    wallGroup.name = 'Walls_' + f;
-    const walls = layout.walls(f);
-    const hideFront = cutaway && f <= activeFloor;
-    for (const [key, spec] of Object.entries(walls)) {
-      if (key === 'front' && hideFront) continue;
-      const outer = ['back', 'left', 'right', 'front'].includes(key);
-      buildWallGeometry(wallGroup, spec, base, house.height, {
-        wall: outer ? wallMaterial() : innerWallMaterial(), frames, glass, timber, skirting,
-      }, 'Wall_' + f + '_' + key);
+  }
+  const visibleFloor = f => {
+    if (isolateFloor) return f === activeFloor;
+    if (section === 'floor') return f <= activeFloor;
+    return true;
+  };
+  if (!isolateFloor) addExterior(group, site, floors);
+  addFoundation(group, site, floors, building);
+  for (let f = 0; f < floors.length; f++) {
+    if (!visibleFloor(f)) continue;
+    const floor = floors[f];
+    const layout = planLayout(floor);
+    const finishMat = finishMaterial(floor.floorFinish, floor.width, floor.depth);
+    const hole = f > 0 ? stairWellForFloor(floors, f) : null;
+    if (showSlabs) addSlabPieces(group, floor, finishMat, hole);
+    if (showCeilings && section === 'none' && !isolateFloor) addCeiling(group, floor, stairsByPair);
+    if (showWalls) {
+      const wallGroup = new THREE.Group();
+      wallGroup.name = 'Walls_' + f;
+      const hideFront = section !== 'none' || isolateFloor;
+      const wallMat = wallMaterial(floor.wallColor);
+      for (const [key, spec] of Object.entries(layout.walls)) {
+        if (key === 'front' && hideFront) continue;
+        buildWallGeometry(wallGroup, spec, floor, { wall: wallMat, frames: shared.frame, timber: shared.timber }, 'Wall_' + f + '_' + key);
+      }
+      group.add(wallGroup);
     }
-    group.add(wallGroup);
+    if (showStructure) {
+      const structural = new THREE.Group();
+      structural.name = 'Structural_' + f;
+      addStructure(structural, floor, building.structure);
+      group.add(structural);
+    }
+    if (floor.balcony && section !== 'none') addBalcony(group, floor);
+    else if (floor.balcony && section === 'none') addBalcony(group, floor);
   }
-
-  if (!cutaway) {
-    const last = house.floors - 1;
-    addBox(group, structureMaterial(), house.width, SLAB_THICKNESS, house.depth, 0, ceilingBase(house, last) + SLAB_THICKNESS / 2, 0, { name: 'Ceiling' });
-    buildRoof(group, house);
+  for (let f = 0; f < floors.length - 1; f++) {
+    const stair = stairsByPair[f];
+    if (!stair) continue;
+    const show = !isolateFloor && (visibleFloor(f + 1) || (section === 'floor' && f === activeFloor));
+    if (show) addStairs(group, floors, f, visibleFloor(f + 1));
   }
-
-  for (let f = 0; f < house.floors - 1; f++) {
-    if (cutaway && f > activeFloor) continue;
-    buildStairs(group, house, f, { guard: !cutaway || f + 1 <= activeFloor });
-  }
-
-  buildExterior(group, house, { balcony: !cutaway || activeFloor >= 1 });
-
-  const treeScales = [1.0, 0.88, 0.78];
-  const treePositions = [
-    [-house.width / 2 - 2.4, -house.depth / 2 + 2.0],
-    [house.width / 2 + 2.6, -house.depth / 2 + 1.6],
-    [-house.width / 2 - 2.7, house.depth / 2 + 2.3],
-  ];
-  treePositions.forEach(([x, z], index) => {
-    const tree = buildTree(x, z, treeScales[index], index * 2.1 + 0.6);
-    group.add(tree);
-    treeList.push(tree);
-  });
-
-  const boundsByFloor = Array.from({ length: house.floors }, () => interiorBounds(house));
-  const floorTops = Array.from({ length: house.floors }, (_, f) => floorTop(house, f));
-
+  if (section === 'none' && !isolateFloor && showRoof) buildRoof(group, floors, building);
+  const boundsByFloor = floors.map(floor => interiorBounds(floor));
   return {
     group,
     collidersByFloor,
     playerCollidersByFloor,
     boundsByFloor,
-    floorTops,
-    stairs,
-    trees: treeList,
+    stairsByPair,
+    trees: [],
     meta: {
-      width: house.width, depth: house.depth, height: house.height, floors: house.floors,
-      roofStyle: house.roofStyle, floorTops, stair: stairs, cutaway, activeFloor,
-      visibleFloors: visibleMax + 1, hasRoof: !cutaway, hasCeiling: !cutaway,
-      roofHeight: house.roofStyle === 'gable' ? gableRise(house) : 0.88,
-      totalHeight: ceilingBase(house, house.floors - 1) + SLAB_THICKNESS + (house.roofStyle === 'gable' ? gableRise(house) : 0.88),
+      floors: floors.length,
+      activeFloor,
+      section,
+      isolateFloor,
+      visibleFloors: floors.filter((_, f) => visibleFloor(f)).length,
+      hasRoof: section === 'none' && !isolateFloor && showRoof,
+      hasCeilings: showCeilings && section === 'none' && !isolateFloor,
+      hasSlabs: showSlabs,
+      floorTops: floors.map(floor => floor.elevation),
+      clearHeights: floors.map((floor, f) => (floors[f + 1] ? floors[f + 1].elevation - floors[f + 1].slabThickness : floor.elevation + floor.wallHeight) - floor.elevation),
+      stairCount: Object.keys(stairsByPair).length,
+      roof: floors.at(-1) ? roofMetrics(floors.at(-1), building.roof) : null,
+      totalProjectedRoofArea: floors.at(-1) ? roofMetrics(floors.at(-1), building.roof).projectedArea : 0,
+      stairHoleArea: Object.values(stairsByPair).reduce((sum, stair) => sum + (stair?.valid ? stairHoleArea(stair) : 0), 0),
+      structure: { columnSize: building.structure?.columnSize || 0.24, beamDepth: building.structure?.beamDepth || 0.32, liveLoadKPa: building.structure?.liveLoadKPa || 2 },
+      buildingBounds: buildingBounds(floors),
     },
   };
 }
