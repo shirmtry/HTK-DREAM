@@ -2,8 +2,8 @@
 
 Ngày lập: 2026-12-17  
 Nhánh: `feat/htk-dream-realism-v2`  
-Phiên bản: `2.0.0` (chưa phát hành; bản v1.0.0 vẫn là bản phát hành công khai)  
-Pull request: https://github.com/shirmtry/HTK-DREAM/pull/1
+Phiên bản: `2.0.0` — **đã phát hành** tại https://github.com/shirmtry/HTK-DREAM/releases/tag/v2.0.0
+Pull request: https://github.com/shirmtry/HTK-DREAM/pull/1 (**đã merge** vào `main`)
 
 ## 1. Trạng thái phục hồi
 
@@ -138,31 +138,43 @@ Tất cả kích thước dùng **mét**. Tầng là cấu kiện hình học đ
 | `npm run test:desktop` | **6/6 check pass** | Electron dev, bản cài NSIS và bản portable ZIP |
 | `npm run build` | **PASS** | Vite production bundle |
 
-Báo cáo máy đọc: `reports/browser-verification.json`, `reports/desktop-verification.json`, `reports/desktop-installed.json`, `reports/desktop-portable.json`. Ảnh: `docs/preview.png`, `docs/floor-editor.png`, `docs/sections.png`, `docs/landscape.png`, `docs/validation.png`, `docs/walk-upper.png`.
+Kết quả **chạy lại ngày phát hành** (2026-12-17): unit **36/36**, browser **17/17** (0 page/console error, 41 PASS/1 NOT_VERIFIABLE), Electron bản cài **6/6**, bản portable **6/6**, build production **PASS**, CI trên nhánh và PR **SUCCESS**.
 
-## 7. Đóng gói Windows
+Báo cáo máy đọc: `reports/browser-verification.json`, `reports/desktop-release-installed.json`, `reports/desktop-release-portable.json`. Ảnh: `docs/preview.png`, `docs/floor-editor.png`, `docs/sections.png`, `docs/landscape.png`, `docs/validation.png`, `docs/walk-upper.png`.
 
-Đã tạo và kiểm chứng cục bộ:
+## 7. Đóng gói Windows — đã phát hành và xác minh công khai
 
-| Tệp | Kích thước | SHA-256 |
+Release: **https://github.com/shirmtry/HTK-DREAM/releases/tag/v2.0.0**
+Tag `v2.0.0` (annotated) trỏ tới commit merge `053726148509239a92d1e2162c76f6155d8e1d0c` trên `main`.
+
+| Tệp | Kích thước (bytes) | SHA-256 cục bộ = SHA-256 tải công khai |
 | --- | --- | --- |
-| `HTK-DREAM-Setup-2.0.0.exe` | 117,75 MB | `1648b370409f71d941978786c545b969766a310c503336b2f808841412825083` |
-| `HTK-DREAM-Portable-2.0.0.zip` | 153,56 MB | `18c9d8dafa4cfe52fadc143bc048cf8811f2d0e85208ab0e35ba054da10c3db6` |
+| `HTK-DREAM-Setup-2.0.0.exe` | 123.467.964 | `1648b370409f71d941978786c545b969766a310c503336b2f808841412825083` |
+| `HTK-DREAM-Portable-2.0.0.zip` | 161.014.480 | `18c9d8dafa4cfe52fadc143bc048cf8811f2d0e85208ab0e35ba054da10c3db6` |
 
-- Installer NSIS cài im lặng vào thư mục sạch, chạy `HTK DREAM.exe`, kiểm tra 6/6, gỡ cài đặt sạch.
+- EXE: file PE (MZ), ProductVersion/FileVersion **2.0.0**, ProductName **HTK DREAM**, chưa ký Authenticode (SmartScreen có thể cảnh báo).
+- ZIP: `tar -tf` thành công, 77 mục, có `HTK DREAM.exe` và `resources/app.asar`.
+- `app.asar` của bản portable có cùng SHA-256 với bản unpacked; `package.json` bên trong là `htk-dream` **2.0.0**; các tệp `dist/assets` trùng khớp bản build hiện tại.
+- Installer cài im lặng vào thư mục sạch, chạy `HTK DREAM.exe`, kiểm tra 6/6, gỡ cài đặt sạch.
 - Portable ZIP giải nén, chạy trực tiếp, kiểm tra 6/6.
-- Metadata EXE: ProductVersion `2.0.0.0`, ProductName `HTK DREAM`.
-- **Chưa phát hành GitHub Release V2** theo yêu cầu không phát hành sớm. Bản v1.0.0 vẫn nguyên.
+- **Tải công khai không xác thực** bằng URL release: HTTP 200; tải lại đủ byte và SHA-256 khớp tuyệt đối với bản cục bộ.
+- Remote asset digest do GitHub API trả về khớp SHA-256 cục bộ; asset state `uploaded`; release không phải draft/prerelease.
+- **v1.0.0 được giữ nguyên** (cùng tag, release và digest).
 
-## 8. Git
+## 8. Git và phát hành
 
-- Nhánh: `feat/htk-dream-realism-v2`
+- Nhánh: `feat/htk-dream-realism-v2` (head `cf0b292`).
+- Merge commit vào `main`: `053726148509239a92d1e2162c76f6155d8e1d0c` (PR #1, merged).
 - Commit cơ sở: `66a32ff feat(building): add multi-storey shell, stairs, weather and plant simulation core`
 - Commit triển khai: `3e729b7 feat(v2): hierarchical multi-storey building engine with weather, drainage, vegetation and validation`
 - Commit báo cáo/version: `c9ed633 docs(v2): add release candidate report and 2.0.0 packaging metadata`
-- Pull request: https://github.com/shirmtry/HTK-DREAM/pull/1
-- CI trên nhánh và trên PR: **success** (job `test`, Ubuntu, Node 24).
-- Không force-push; giữ nguyên lịch sử `main` và release v1.0.0.
+- Commit E2E ổn định hoá: `92067c3 test(v2): make malformed-import browser check deterministic`
+- Commit tài liệu phát hành: `4ffd535 docs: finalize HTK DREAM v2.0.0 release documentation`
+- Pull request chính: https://github.com/shirmtry/HTK-DREAM/pull/1 — **MERGED** vào `main`.
+- Pull request tài liệu/test follow-up: https://github.com/shirmtry/HTK-DREAM/pull/2 — **OPEN**, CI success; PR #1 đã merged nên không thể cập nhật thêm, và nhiệm vụ cấm push trực tiếp `main`. PR #2 chứa README có link tải v2.0.0, trạng thái phát hành và E2E ổn định hoá; cần maintainer review/merge.
+- CI trên nhánh, PR #1 và PR #2: **success** (job `test`, Ubuntu, Node 24).
+- Tag/release: **v2.0.0** tại https://github.com/shirmtry/HTK-DREAM/releases/tag/v2.0.0; tag annotated trỏ `0537261`; release đã publish, hai asset uploaded và tải công khai đã xác minh.
+- Không force-push; không reset/clean; giữ nguyên lịch sử `main` và release v1.0.0.
 
 ## 9. Giới hạn / NOT_IMPLEMENTED
 

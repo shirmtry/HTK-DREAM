@@ -256,11 +256,19 @@ try {
   const stripRuntime = list => list.map(({ growth, water, health, ...rest }) => rest);
   assert.deepEqual(stripRuntime((await snapshot()).furniture), stripRuntime(exported.furniture));
   check('JSON export/import round-trips the complete V2 project', { filename: download.suggestedFilename(), floors: exported.floors.length, furniture: exported.furniture.length });
-  const beforeInvalid = await snapshot();
+  const stableState = value => JSON.stringify({
+    floors: value.floors,
+    site: { ...value.site, soilMoisture: 0 },
+    building: value.building,
+    furniture: stripRuntime(value.furniture),
+    npcs: value.npcs.map(({ x, z, rotation, ...rest }) => rest),
+    settings: value.settings,
+  });
+  const beforeInvalid = stableState(await snapshot());
   await page.locator('#import-file').setInputFiles({ name: 'invalid.json', mimeType: 'application/json', buffer: Buffer.from('{ invalid json') });
   await page.waitForFunction(() => document.querySelector('#toast').textContent.includes('Không nhập được'));
-  assert.deepEqual(await snapshot(), beforeInvalid);
-  check('Malformed JSON import is rejected without changing the project');
+  assert.equal(stableState(await snapshot()), beforeInvalid);
+  check('Malformed JSON import is rejected without changing stable project data');
 
   page.once('dialog', dialog => dialog.accept());
   await page.locator('#reset-project').click();
